@@ -1,0 +1,473 @@
+"""Phase 2 (MC-2): R1 timeline storage and R2 "ask in words", accuracy, speed and re-identification.
+
+R1  The browser builds the detection index of each recording (YOLO11n in ONNX Runtime Web) and keeps
+    it in IndexedDB. A copy is also kept here in SQLite, so another browser on this computer can reuse it.
+R2  - Text search: CLIP ViT-B/32 (DataComp weights, Ultralytics TorchScript build) turns every tracked
+      object's picture into a 512-number embedding. A typed sentence is embedded the same way, and the
+      closest pictures win.
+    - Accuracy: precision and recall of the detector on 200 hand-labelled frames (PASCAL VOC 2007 test).
+    - Speed: the browser measures frames per second with WebGPU and with WebAssembly and sends it here.
+    - Re-identification: the CLIP embedding of a person's picture, compared with people seen on other
+      cameras and in other clips.
+"""
+from __future__ import annotations
+
+import gzip
+import json
+import logging
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+
+from .config import ROOT
+
+log = logging.getLogger("wisewatch.phase2")
+
+MODEL_DIR = ROOT / "models"
+CLIP_FILE = MODEL_DIR / "clip_b32_datacomp.ts"
+CLIP_URL = "https://github.com/ultralytics/assets/releases/download/v8.4.0/clip_b32_datacomp.ts"
+CLIP_NAME = "CLIP ViT-B/32 (DataComp, Ultralytics build)"
+EVAL_DIR = ROOT / "data" / "eval" / "voc200"
+METRICS_FILE = ROOT / "data" / "metrics.json"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS clip_embeds (
+    track_uid TEXT PRIMARY KEY, event_id INTEGER, camera TEXT, object TEXT, source TEXT, ts REAL,
+    snap_key TEXT, crop BLOB, frame BLOB
+);
+CREATE INDEX IF NOT EXISTS idx_clip_obj ON clip_embeds(object);
+CREATE TABLE IF NOT EXISTS r1_index (
+    key TEXT PRIMARY KEY, name TEXT, model TEXT, created REAL, size INTEGER, data BLOB
+);
+"""
+
+
+# ---------------------------------------------------------------- metrics file
+_mlock = threading.Lock()
+
+
+def load_metrics() -> dict:
+    try:
+        return json.loads(METRICS_FILE.read_text())
+    except Exception:
+        return {}
+
+
+def save_metrics(update: dict) -> dict:
+    with _mlock:
+        m = load_metrics()
+        m.update(update)
+        METRICS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        METRICS_FILE.write_text(json.dumps(m, indent=1))
+        return m
+
+
+# ---------------------------------------------------------------- CLIP
+class Clip:
+    """Loads CLIP once (downloads the 303 MB file the first time) and embeds text and pictures."""
+
+    def __init__(self, path: Path = CLIP_FILE, url: str = CLIP_URL):
+        self.path, self.url = path, url
+        self.state = "ready_to_load" if path.exists() else "missing"
+        self.progress = 0.0
+        self.error = ""
+        self.model = None
+        self._lock = threading.Lock()
+        self._thread: threading.Thread | None = None
+
+    def start(self):
+        """Download (if needed) and load, in the background. Safe to call many times."""
+        if self.model is not None or (self._thread and self._thread.is_alive()):
+            return
+        self._thread = threading.Thread(target=self._prepare, name="clip-load", daemon=True)
+        self._thread.start()
+
+    def _prepare(self):
+        try:
+            if not self.path.exists():
+                self.state = "downloading"
+                self._download()
+            self.state = "loading"
+            import torch
+            loader = getattr(torch.jit, "_serialization").load
+            m = loader(str(self.path), map_location="cpu").float().eval()
+            self.model = m
+            try:  # one throw-away run, so the first real question is not the slow one
+                from .cliptok import tokenize
+                with self._lock, torch.inference_mode():
+                    m(torch.from_numpy(tokenize(["warm up"])))
+                    m.encode_image(torch.zeros(1, 3, 224, 224))
+            except Exception:
+                log.debug("CLIP warm-up skipped", exc_info=True)
+            self.state = "ready"
+            log.info("CLIP loaded from %s", self.path)
+        except Exception as exc:  # shown in the dashboard
+            self.state, self.error = "error", str(exc)
+            log.exception("CLIP could not be loaded")
+
+    def _download(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".part")
+        log.info("Downloading CLIP (about 300 MB, once) from %s", self.url)
+        with urllib.request.urlopen(self.url, timeout=60) as r, open(tmp, "wb") as f:
+            total = int(r.headers.get("Content-Length") or 0)
+            done = 0
+            while True:
+                chunk = r.read(1 << 20)
+                if not chunk:
+                    break
+                f.write(chunk)
+                done += len(chunk)
+                self.progress = done / total if total else 0.0
+        tmp.replace(self.path)
+
+    @property
+    def ready(self) -> bool:
+        return self.model is not None
+
+    def encode_text(self, texts: list[str]) -> np.ndarray:
+        import torch
+        from .cliptok import tokenize
+        with self._lock, torch.inference_mode():
+            v = self.model(torch.from_numpy(tokenize(texts))).float().numpy()
+        return _norm(v)
+
+    def encode_images(self, images) -> np.ndarray:
+        """images: list of RGB PIL images."""
+        import torch
+        arr = np.stack([np.asarray(im.convert("RGB").resize((224, 224), 2), dtype=np.float32) / 255.0 for im in images])
+        x = torch.from_numpy(arr).permute(0, 3, 1, 2).contiguous()
+        with self._lock, torch.inference_mode():
+            v = self.model.encode_image(x).float().numpy()
+        return _norm(v)
+
+
+def _norm(v: np.ndarray) -> np.ndarray:
+    return v / (np.linalg.norm(v, axis=1, keepdims=True) + 1e-9)
+
+
+def _blob(v: np.ndarray) -> bytes:
+    return v.astype(np.float16).tobytes()
+
+
+def _vec(b: bytes) -> np.ndarray:
+    return np.frombuffer(b, dtype=np.float16).astype(np.float32)
+
+
+def crop_box(img, x: float, y: float, w: float, h: float, pad: float = 0.12, min_px: int = 48):
+    """Centre x, y and size w, h are fractions of the picture."""
+    W, H = img.size
+    bw, bh = w * W * (1 + 2 * pad), h * H * (1 + 2 * pad)
+    bw, bh = max(bw, min_px), max(bh, min_px)
+    x1, y1 = max(0, x * W - bw / 2), max(0, y * H - bh / 2)
+    x2, y2 = min(W, x * W + bw / 2), min(H, y * H + bh / 2)
+    return img.crop((int(x1), int(y1), int(x2), int(y2)))
+
+
+# ---------------------------------------------------------------- embeddings of every tracked object
+class Embedder:
+    """Keeps clip_embeds filled: one row per tracked object (its best picture)."""
+
+    def __init__(self, db, clip: Clip, snapshot_dir: Path):
+        self.db, self.clip, self.snap_dir = db, clip, Path(snapshot_dir)
+        self.db.ensure_schema(SCHEMA)
+        self._cache: dict[str, tuple[bytes, bytes]] = {}
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self.last_batch_ms = 0.0
+        self.per_image_ms = 0.0
+        self._mat = None  # cached matrix for searching
+        self._mat_n = -1
+
+    def start(self):
+        if self._thread and self._thread.is_alive():
+            return
+        self._thread = threading.Thread(target=self._loop, name="clip-embed", daemon=True)
+        self._thread.start()
+
+    def stop(self):
+        self._stop.set()
+
+    def _loop(self):
+        tidied = False
+        while not self._stop.is_set():
+            if self.clip.ready and not tidied:
+                self.tidy()
+                self._matrix()  # build the search table now, so the first question is quick
+                tidied = True
+            try:
+                n = self.step() if self.clip.ready else 0
+            except Exception:
+                log.exception("Embedding step failed")
+                n = 0
+            # CLIP shares the CPU with the cameras: small steps, with a rest between them
+            self._stop.wait(1.0 if n else 4.0)
+
+    def pending(self) -> int:
+        r = self.db.one("SELECT COUNT(*) AS n FROM tracks t WHERE t.snapshot IS NOT NULL AND NOT EXISTS "
+                        "(SELECT 1 FROM clip_embeds c WHERE c.track_uid = t.track_uid)")
+        return int(r["n"]) if r else 0
+
+    def done(self) -> int:
+        r = self.db.one("SELECT COUNT(*) AS n FROM clip_embeds")
+        return int(r["n"]) if r else 0
+
+    def tidy(self):
+        """Keep vectors of pictures we know, and drop rows whose event is gone (the demo week is rebuilt
+        at every start, which gives its events new numbers)."""
+        for r in self.db.query("SELECT snap_key, crop, frame FROM clip_embeds WHERE crop IS NOT NULL"):
+            self._cache.setdefault(r["snap_key"], (r["crop"], r["frame"]))
+        self.db.execute("DELETE FROM clip_embeds WHERE event_id IS NULL OR NOT EXISTS (SELECT 1 FROM events e "
+                        "WHERE e.id = clip_embeds.event_id AND e.track_uid = clip_embeds.track_uid)")
+        self._mat = None
+
+    def step(self, batch: int = 64) -> int:
+        """Embed up to `batch` new tracked objects. Returns how many were added."""
+        from PIL import Image
+        tracks = self.db.query(
+            "SELECT t.track_uid, t.camera, t.object, t.source, t.snapshot AS tsnap FROM tracks t "
+            "WHERE t.snapshot IS NOT NULL AND NOT EXISTS (SELECT 1 FROM clip_embeds c WHERE c.track_uid = t.track_uid) "
+            "ORDER BY t.first_ts DESC LIMIT ?", (batch,))
+        best = {}
+        if tracks:
+            uids = [t["track_uid"] for t in tracks]
+            evs = self.db.query(f"SELECT id, track_uid, ts, snapshot, conf, x, y, w, h FROM events WHERE snapshot IS NOT NULL "
+                                f"AND track_uid IN ({','.join('?' * len(uids))})", uids)
+            want = {t["track_uid"]: t["tsnap"] for t in tracks}
+            for e in evs:
+                rank = (e["snapshot"] == want[e["track_uid"]], e["conf"] or 0)
+                if e["track_uid"] not in best or rank > best[e["track_uid"]][0]:
+                    best[e["track_uid"]] = (rank, e)
+        rows = []
+        for t in tracks:
+            e = best.get(t["track_uid"], (None, {"id": None, "ts": None, "snapshot": None, "x": None}))[1]
+            rows.append({**t, **{k: e.get(k) for k in ("id", "ts", "snapshot", "x", "y", "w", "h")}})
+        if not rows:
+            return 0
+        todo = {}
+        for ev in rows:
+            if ev.get("x") is None:
+                ev["key"] = None
+                continue
+            ev["key"] = f"{ev['snapshot']}|{ev['x']:.3f},{ev['y']:.3f},{ev['w']:.3f},{ev['h']:.3f}"
+            if ev["key"] not in self._cache:
+                todo[ev["key"]] = ev
+        for i in range(0, len(todo), 16):  # 16 pictures (32 images) at a time
+            images, keys = [], []
+            for key, ev in list(todo.items())[i:i + 16]:
+                try:
+                    img = Image.open(self.snap_dir / ev["snapshot"]).convert("RGB")
+                except Exception:
+                    self._cache[key] = (b"", b"")
+                    continue
+                images += [crop_box(img, ev["x"], ev["y"], ev["w"], ev["h"]), img]
+                keys.append(key)
+            if images:
+                t0 = time.perf_counter()
+                vecs = self.clip.encode_images(images)
+                ms = (time.perf_counter() - t0) * 1000
+                self.last_batch_ms, self.per_image_ms = ms, ms / len(images)
+                for j, key in enumerate(keys):
+                    self._cache[key] = (_blob(vecs[2 * j]), _blob(vecs[2 * j + 1]))
+        vals = []
+        for ev in rows:
+            crop, frame = self._cache.get(ev["key"], (b"", b"")) if ev["key"] else (b"", b"")
+            vals.append((ev["track_uid"], ev["id"], ev["camera"], ev["object"], ev["source"], ev["ts"],
+                         ev["key"], crop or None, frame or None))
+        with self.db._lock:
+            self.db.conn.executemany(
+                "INSERT OR REPLACE INTO clip_embeds (track_uid, event_id, camera, object, source, ts, snap_key, crop, frame) "
+                "VALUES (?,?,?,?,?,?,?,?,?)", vals)
+            self.db.conn.commit()
+        self._mat = None
+        return len(rows)
+
+    def _matrix(self):
+        n = self.done()
+        if self._mat is not None and self._mat_n == n:
+            return self._mat
+        rows = self.db.query("SELECT track_uid, event_id, camera, object, source, ts, snap_key, crop, frame "
+                             "FROM clip_embeds WHERE crop IS NOT NULL")
+        if not rows:
+            self._mat, self._mat_n = ([], np.zeros((0, 512)), np.zeros((0, 512))), n
+            return self._mat
+        if all(len(r["crop"]) == len(rows[0]["crop"]) == len(r["frame"]) for r in rows):
+            # every vector has the same size: turn them all into numbers in one go (much quicker than one by one)
+            crop = np.frombuffer(b"".join(r["crop"] for r in rows), dtype=np.float16).reshape(len(rows), -1).astype(np.float32)
+            frame = np.frombuffer(b"".join(r["frame"] for r in rows), dtype=np.float16).reshape(len(rows), -1).astype(np.float32)
+        else:
+            crop = np.stack([_vec(r["crop"]) for r in rows])
+            frame = np.stack([_vec(r["frame"]) for r in rows])
+        for r in rows:
+            r.pop("crop"), r.pop("frame")
+        self._mat, self._mat_n = (rows, crop, frame), n
+        return self._mat
+
+    # ---- R2: ask in words
+    def ask(self, text: str, limit: int = 24, camera_words: dict[str, str] | None = None) -> dict:
+        text = (text or "").strip()
+        if not text:
+            return {"results": [], "ms": 0}
+        t0 = time.perf_counter()
+        prompts = [text, f"a CCTV photo of {text}", f"a security camera picture of {text}"]
+        q = self.clip.encode_text(prompts).mean(axis=0)
+        q /= np.linalg.norm(q) + 1e-9
+        t_text = (time.perf_counter() - t0) * 1000
+        rows, crop, frame = self._matrix()
+        if not rows:
+            return {"results": [], "ms": round(t_text, 1), "searched": 0}
+        score = 0.65 * (crop @ q) + 0.35 * (frame @ q)
+        # Camera names count too: "near the gate" leans toward the Gate Camera.
+        words = set(text.lower().replace(",", " ").split())
+        boost = {cam for cam, name in (camera_words or {}).items()
+                 if words & {w for w in name.lower().split() if len(w) > 2 and w != "camera"}}
+        if boost:
+            score = score + np.array([0.02 if r["camera"] in boost else 0.0 for r in rows])
+        order = np.argsort(-score)
+        seen, out = set(), []
+        for i in order:
+            r = rows[int(i)]
+            # the demo week and the looping sample videos repeat the same picture: show each one once
+            dup = (r["camera"], r["object"], round(float(score[i]), 3))
+            if r["snap_key"] in seen or dup in seen:
+                continue
+            seen.update((r["snap_key"], dup))
+            out.append({**r, "score": round(float(score[i]), 4)})
+            if len(out) >= limit:
+                break
+        ms = (time.perf_counter() - t0) * 1000
+        return {"results": out, "ms": round(ms, 1), "text_ms": round(t_text, 1), "searched": len(rows),
+                "boosted_cameras": sorted(boost)}
+
+    # ---- R2: re-identification
+    def people(self, limit: int = 60) -> list[dict]:
+        rows, crop, _ = self._matrix()
+        ppl = [r for r in rows if r["object"] == "person"]
+        seen, out = set(), []
+        for r in sorted(ppl, key=lambda r: (r["source"] == "demo", -(r["ts"] or 0))):
+            if r["snap_key"] in seen:
+                continue
+            seen.add(r["snap_key"])
+            out.append(r)
+            if len(out) >= limit:
+                break
+        return out
+
+    def reid(self, track_uid: str, limit: int = 8, threshold: float = 0.85) -> dict:
+        rows, crop, _ = self._matrix()
+        idx = next((i for i, r in enumerate(rows) if r["track_uid"] == track_uid), None)
+        if idx is None:
+            return {"query": None, "matches": []}
+        me = rows[idx]
+        sims = crop @ crop[idx]
+        cand = [i for i, r in enumerate(rows)
+                if r["object"] == "person" and r["snap_key"] != me["snap_key"]
+                and (r["camera"] != me["camera"] or r["source"] != me["source"])]
+        cand.sort(key=lambda i: -sims[i])
+        seen, out = set(), []
+        for i in cand:
+            r = rows[i]
+            s = float(sims[i])
+            dup = (r["camera"], round(s, 3))
+            if r["snap_key"] in seen or dup in seen:
+                continue
+            seen.update((r["snap_key"], dup))
+            out.append({**r, "similarity": round(s, 4), "likely_same": s >= threshold})
+            if len(out) >= limit:
+                break
+        return {"query": me, "matches": out, "threshold": threshold}
+
+
+# ---------------------------------------------------------------- R1: detection indexes kept on this computer
+def r1_put(db, key: str, name: str, model: str, data: bytes):
+    db.ensure_schema(SCHEMA)
+    db.execute("INSERT OR REPLACE INTO r1_index (key, name, model, created, size, data) VALUES (?,?,?,?,?,?)",
+               (key, name, model, time.time(), len(data), gzip.compress(data, 5)))
+
+
+def r1_get(db, key: str) -> bytes | None:
+    db.ensure_schema(SCHEMA)
+    r = db.one("SELECT data FROM r1_index WHERE key = ?", (key,))
+    return gzip.decompress(r["data"]) if r else None
+
+
+def r1_list(db) -> list[dict]:
+    db.ensure_schema(SCHEMA)
+    return db.query("SELECT key, name, model, created, size FROM r1_index ORDER BY created DESC")
+
+
+# ---------------------------------------------------------------- R2: accuracy on 200 labelled frames
+def _iou(a, b) -> float:
+    x1, y1, x2, y2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0.0, x2 - x1) * max(0.0, y2 - y1)
+    u = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / u if u > 0 else 0.0
+
+
+def score_frames(frames: list[dict], preds: list[list[dict]], iou_thr: float = 0.5) -> dict:
+    """Standard VOC-style matching at one confidence threshold.
+    frames[i]["boxes"]: [{"cls", "box": [x1,y1,x2,y2], "difficult"}]; preds[i]: [{"cls", "box", "conf"}].
+    A prediction is a true positive when it overlaps an unmatched label of the same class by IoU >= 0.5.
+    Predictions on "difficult" labels count as neither right nor wrong (the VOC rule)."""
+    per = {}
+    for fr, pr in zip(frames, preds):
+        gts = fr["boxes"]
+        used = [False] * len(gts)
+        for c in {g["cls"] for g in gts if not g["difficult"]}:
+            per.setdefault(c, {"tp": 0, "fp": 0, "fn": 0})
+        for p in sorted(pr, key=lambda p: -p["conf"]):
+            st = per.setdefault(p["cls"], {"tp": 0, "fp": 0, "fn": 0})
+            best, bi = iou_thr, -1
+            for j, g in enumerate(gts):
+                if g["cls"] != p["cls"] or used[j]:
+                    continue
+                v = _iou(p["box"], g["box"])
+                if v >= best:
+                    best, bi = v, j
+            if bi < 0:
+                st["fp"] += 1
+            elif gts[bi]["difficult"]:
+                used[bi] = True  # ignored
+            else:
+                used[bi] = True
+                st["tp"] += 1
+        for j, g in enumerate(gts):
+            if not used[j] and not g["difficult"]:
+                per[g["cls"]]["fn"] += 1
+    tot = {k: sum(v[k] for v in per.values()) for k in ("tp", "fp", "fn")}
+
+    def pr(d):
+        p = d["tp"] / (d["tp"] + d["fp"]) if d["tp"] + d["fp"] else 0.0
+        r = d["tp"] / (d["tp"] + d["fn"]) if d["tp"] + d["fn"] else 0.0
+        return {**d, "precision": round(p, 4), "recall": round(r, 4)}
+
+    return {"overall": pr(tot), "per_class": {c: pr(v) for c, v in sorted(per.items())}}
+
+
+def run_accuracy(model_files: list[Path], conf: float = 0.35, eval_dir: Path = EVAL_DIR, on_progress=None) -> dict:
+    from ultralytics import YOLO
+    meta = json.loads((eval_dir / "labels.json").read_text())
+    frames = meta["frames"]
+    keep = set(meta["classes"])
+    results = []
+    for mf in model_files:
+        model = YOLO(str(mf))
+        names = {int(k): str(v).lower() for k, v in model.names.items()}
+        preds, t0 = [], time.perf_counter()
+        for i, fr in enumerate(frames):
+            r = model.predict(str(eval_dir / fr["file"]), conf=conf, imgsz=640, device="cpu", verbose=False)[0]
+            b = r.boxes.cpu().numpy()
+            preds.append([{"cls": names[int(c)], "box": [float(v) for v in xy], "conf": float(s)}
+                          for xy, c, s in zip(b.xyxy, b.cls, b.conf) if names[int(c)] in keep])
+            if on_progress:
+                on_progress(mf.name, (i + 1) / len(frames))
+        secs = time.perf_counter() - t0
+        res = score_frames(frames, preds)
+        results.append({"model": mf.stem, **res, "frames": len(frames), "seconds": round(secs, 1),
+                        "fps_server_cpu": round(len(frames) / secs, 2)})
+    n_boxes = sum(1 for f in frames for b in f["boxes"] if not b["difficult"])
+    return {"when": time.time(), "confidence": conf, "iou": 0.5, "frames": len(frames), "labelled_boxes": n_boxes,
+            "source": meta["source"], "rule": meta["rule"], "classes": meta["classes"], "models": results}
