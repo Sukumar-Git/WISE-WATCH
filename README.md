@@ -30,6 +30,13 @@ Change them before you show WiseWatch to anyone: open the `.env` file in Notepad
 `WISEWATCH_USERNAME=` and `WISEWATCH_PASSWORD=` to your own, save, and start WiseWatch again.
 Forgot the password? Just look in the `.env` file, or set a new one there.
 
+**Two kinds of login.** The login above is the **admin**: it can use and change everything.
+To give someone a **view-only** login, set `WISEWATCH_VIEWER_PASSWORD=` (and, if you like,
+`WISEWATCH_VIEWER_USERNAME=`, which is `viewer` by default) in `.env` and start WiseWatch again.
+A viewer sees one small page with the live cameras and the live sightings list, and nothing else:
+no search, watches, reports, uploads, sample data or settings. The server enforces this on every
+request, so typing other addresses by hand gets "403". With no viewer password there is no viewer login.
+
 On Mac or Linux, run `./start.sh` in a terminal instead.
 
 ---

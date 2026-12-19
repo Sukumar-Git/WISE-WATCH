@@ -41,19 +41,32 @@ log = logging.getLogger("wisewatch")
 STATIC = ROOT / "static"
 
 
+# the only fields a viewer's live list needs (a viewer is never sent plates, tags, alerts or unusual flags)
+VIEWER_EVENT_FIELDS = ("id", "ts", "camera", "camera_name", "object", "colour", "zone", "snapshot")
+
+
 class Hub:
-    """Pushes live events and alerts to every open dashboard (WebSocket)."""
+    """Pushes live events and alerts to every open dashboard (WebSocket).
+
+    Admin dashboards get everything. Viewer pages sit in their own set and only get the trimmed
+    "event" message, so what a viewer receives is decided here, once per message, not per client."""
 
     def __init__(self):
         self.loop: asyncio.AbstractEventLoop | None = None
-        self.clients: set[asyncio.Queue] = set()
+        self.clients: set[asyncio.Queue] = set()   # admins
+        self.viewers: set[asyncio.Queue] = set()   # viewers
 
     def publish(self, kind: str, data: dict):
-        if not self.loop or not self.clients:
+        if not self.loop or not (self.clients or self.viewers):
             return
-        msg = json.dumps({"type": kind, "data": data}, default=str)
-        for q in list(self.clients):
-            self.loop.call_soon_threadsafe(_put_nowait, q, msg)
+        if self.clients:
+            msg = json.dumps({"type": kind, "data": data}, default=str)
+            for q in list(self.clients):
+                self.loop.call_soon_threadsafe(_put_nowait, q, msg)
+        if self.viewers and kind == "event" and data.get("source") == "live":   # not uploaded videos or sample data
+            msg = json.dumps({"type": "event", "data": {k: data.get(k) for k in VIEWER_EVENT_FIELDS}}, default=str)
+            for q in list(self.viewers):
+                self.loop.call_soon_threadsafe(_put_nowait, q, msg)
 
 
 def _put_nowait(q: asyncio.Queue, msg: str):
@@ -289,7 +302,12 @@ def _auth() -> Auth:
 
 
 # every page, API call, picture and the live feed needs a login (see app/auth.py)
-app.add_middleware(LoginGate, get_auth=_auth, login_page=STATIC / "login.html")
+def _live_camera(cam_id: str) -> bool:
+    """A real camera, not an uploaded video: the only ones a viewer may see pictures from."""
+    return cam_id not in S.uploads and S.settings is not None and S.settings.camera(cam_id) is not None
+
+
+app.add_middleware(LoginGate, get_auth=_auth, login_page=STATIC / "login.html", live_camera=_live_camera)
 
 
 def _decorate(ev: dict) -> dict:
@@ -332,6 +350,12 @@ def _db_numbers() -> dict:
     return _numbers["v"]
 
 
+def _cameras_info() -> list[dict]:
+    s = S.settings
+    return [w.info() for w in S.workers.values()] or [
+        {"id": c.id, "name": c.name, "status": "off", "zones": [z.name for z in c.zones]} for c in s.cameras]
+
+
 @app.get("/api/status")
 def status():
     s = S.settings
@@ -350,8 +374,7 @@ def status():
             "unusual": list(ACTION_LABELS.values()),
         },
         "uploads": [_upload_info(cid) for cid in S.uploads],
-        "cameras": [w.info() for w in S.workers.values()] or [
-            {"id": c.id, "name": c.name, "status": "off", "zones": [z.name for z in c.zones]} for c in s.cameras],
+        "cameras": _cameras_info(),
         "zones": sorted({z.name for c in s.cameras for z in c.zones}),
         "counts": nums["counts"],
         "today": nums["today"],
@@ -361,6 +384,27 @@ def status():
         "public_url": s.get("app", "public_url", default=""),
         "uptime": round(time.time() - S.started),
     }
+
+
+# ---------------------------------------------------------------- what a viewer login may read
+@app.get("/api/live")
+def live_cameras():
+    """The camera list for the viewer page: real cameras only (no uploaded videos), and no error text
+    (a camera's error can contain its address and password), just whether something is wrong."""
+    return {"title": S.settings.get("app", "title", default="WiseWatch"),
+            "cameras": [{"id": c["id"], "name": c["name"], "status": c.get("status"),
+                         "problem": bool(c.get("error")), "active_tracks": c.get("active_tracks")}
+                        for c in _cameras_info() if c["id"] not in S.uploads]}
+
+
+@app.get("/api/live/feed")
+def live_feed(limit: int = Query(25, ge=1, le=40)):
+    """The newest live sightings, for the viewer page. One indexed read (source, ts): O(limit)."""
+    rows = S.db.query("SELECT id, ts, camera, object, colour, zone, snapshot FROM events "
+                      "WHERE source='live' ORDER BY ts DESC LIMIT ?", (limit,))
+    for r in rows:
+        r["camera_name"] = S.camera_names.get(r["camera"], r["camera"])
+    return rows
 
 
 @app.get("/api/overview")
@@ -790,7 +834,8 @@ def demo_clear():
 async def ws(socket: WebSocket):
     await socket.accept()
     q: asyncio.Queue = asyncio.Queue()
-    S.hub.clients.add(q)
+    clients = S.hub.viewers if socket.scope.get("ww_role") == "viewer" else S.hub.clients
+    clients.add(q)
     try:
         while True:
             msg = await q.get()
@@ -798,7 +843,7 @@ async def ws(socket: WebSocket):
     except (WebSocketDisconnect, RuntimeError):
         pass
     finally:
-        S.hub.clients.discard(q)
+        clients.discard(q)
 
 
 # ---------------------------------------------------------------- phase 2 (MC-2): R1 timeline, R2 ask + metrics
@@ -984,6 +1029,11 @@ def run():
                f"  Change them in the .env file (WISEWATCH_USERNAME and WISEWATCH_PASSWORD).\n")
     else:
         who = "  Login: the username and password in your .env file.\n"
+    if auth.enabled:
+        if auth.viewer_enabled:
+            who += f"  Viewer login on: only the live cameras and live sightings ({auth.viewer_name}).\n"
+        elif auth.viewer_clash:
+            who += "  The viewer login is OFF: WISEWATCH_VIEWER_USERNAME is the same as the admin name.\n"
     print(f"\n  WiseWatch is starting. Open http://127.0.0.1:{port} in your browser.\n"
           f"{who}"
           f"  Keep this window open. Press Ctrl+C to stop.\n")
