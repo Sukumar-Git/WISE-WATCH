@@ -14,6 +14,7 @@ import time
 from datetime import datetime, timedelta
 
 from .colour import COLOUR_WORDS
+from .lang import fuzzy_word, to_english
 
 # word -> list of detector class names it can mean
 DEFAULT_SYNONYMS: dict[str, list[str]] = {
@@ -38,9 +39,21 @@ DEFAULT_SYNONYMS: dict[str, list[str]] = {
     "phone": ["cell phone"], "mobile": ["cell phone"], "laptop": ["laptop"], "bottle": ["bottle"],
     "puppy": ["dog"], "puppies": ["dog"], "pup": ["dog"], "doggy": ["dog"], "kitten": ["cat"],
     "taxi": ["car"], "cab": ["car"], "jeep": ["car"], "suv": ["car"], "lorries": ["truck"],
+    "lady": ["person"], "ladies": ["person"], "gentleman": ["person"], "gentlemen": ["person"], "gent": ["person"],
+    "gents": ["person"], "kids": ["person"], "children": ["person"], "visitor": ["person"], "visitors": ["person"],
+    "worker": ["person"], "workers": ["person"], "staff": ["person"], "employee": ["person"],
+    "employees": ["person"], "customer": ["person"], "customers": ["person"], "watchman": ["person"],
+    "security": ["person"], "rider": ["person"], "riders": ["person"], "cyclist": ["person", "bicycle"],
+    "cyclists": ["person", "bicycle"], "biker": ["person", "motorcycle"], "bikers": ["person", "motorcycle"],
+    "sedan": ["car"], "sedans": ["car"], "hatchback": ["car"], "hatchbacks": ["car"], "pickup": ["truck"],
+    "tempo": ["truck"], "minibus": ["bus"], "rickshaw": ["car"], "autorickshaw": ["car"],
+    "two-wheeler": ["bicycle", "motorcycle"], "twowheeler": ["bicycle", "motorcycle"],
+    "four-wheeler": ["car", "truck", "bus"], "ambulance": ["car", "truck", "bus"],
+    "luggage bag": ["suitcase"], "school bag": ["backpack"], "hand bag": ["handbag"],
 }
 PLATE_WORDS = {"plate", "plates", "number", "registration", "reg", "numberplate", "licence", "license"}
 VEHICLE_CLASSES = ["car", "motorcycle", "bus", "truck"]
+BAG_CLASSES = ["handbag", "backpack", "suitcase"]
 
 
 def clean_plate(text: str) -> str:
@@ -68,9 +81,21 @@ ACTION_WORDS: dict[str, str] = {
     "collapsed": "fall", "tripped": "fall", "lying down": "fall", "on the ground": "fall", "on the floor": "fall",
     "unattended": "left_behind", "abandoned": "left_behind", "left behind": "left_behind",
     "left alone": "left_behind", "forgotten": "left_behind", "unclaimed": "left_behind", "left": "left_behind",
+    "loiter": "loitering", "loiters": "loitering", "loitering": "loitering", "loiterer": "loitering",
+    "loiterers": "loitering", "lingering": "loitering", "hanging around": "loitering",
+    "standing around": "loitering", "waiting around": "loitering", "idling": "loitering",
+    "crowd": "crowd", "crowds": "crowd", "crowded": "crowd", "gathering": "crowd", "gathered": "crowd",
 }
-ACTION_LABEL = {"running": "running", "fall": "possible fall", "left_behind": "left behind"}
-ACTION_DEFAULT = {"running": ["person"], "fall": ["person"], "left_behind": ["backpack", "handbag", "suitcase"]}
+ACTION_LABEL = {"running": "running", "fall": "possible fall", "left_behind": "left behind",
+                "loitering": "loitering", "crowd": "crowd"}
+ACTION_DEFAULT = {"running": ["person"], "fall": ["person"], "left_behind": ["backpack", "handbag", "suitcase"],
+                  "loitering": ["person"], "crowd": ["person"]}
+ACTION_NOUN = {"left_behind": "bag", "crowd": "people"}      # what we assume is meant when only the action is typed
+# "the left side", "on the left": not "left behind"
+LEFT_NOT_ACTION_BEFORE = {"the", "on", "to", "from", "at", "far", "extreme", "towards", "toward", "turn", "turns"}
+LEFT_NOT_ACTION_AFTER = {"side", "of", "corner", "part", "hand", "lane", "most", "wing", "door", "turn"}
+NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+                "nine": 9, "ten": 10, "eleven": 11, "twelve": 12}
 
 
 def _close(a: str, b: str) -> bool:
@@ -102,7 +127,12 @@ def _close(a: str, b: str) -> bool:
 
 STOPWORDS = set("""a an the at in on of with near by and or to from show me find any all who were was is are
 there some having carrying holding wearing that this which where when what one two around inside outside
-entering leaving coming going near by into onto over under past for""".split())
+entering leaving coming going near by into onto over under past for
+please show display list tell give get happened happening everything anything something footage video clip clips
+picture pictures photo photos camera cameras how many much did do does have has had been seen see saw look looking
+every each also again down up out off away back just only ever recent recently latest ones thing things
+small big large tall short young old little new tiny huge
+shirt tshirt tee pants trousers jeans dress hoodie cap hat saree kurta uniform coat sweater shorts shoes""".split())
 
 PERIODS = {  # name -> (start minute, end minute) of the day; may wrap past midnight
     "late night": (23 * 60, 5 * 60),
@@ -154,6 +184,9 @@ class QueryParser:
         for c in self.classes:
             syn.setdefault(c, [c])
             syn.setdefault(c + "s", [c])
+        for word in list(syn):                      # "taxi" -> "taxis", "scooter" -> "scooters"
+            if len(word) >= 3 and not word.endswith("s"):
+                syn.setdefault(word + "s", syn[word])
         # keep only classes the model really has
         self.synonyms = {}
         for word, targets in syn.items():
@@ -161,16 +194,32 @@ class QueryParser:
             if keep:
                 self.synonyms[word] = keep
         self.multiword = sorted([w for w in self.synonyms if " " in w], key=len, reverse=True)
+        # zone names, plus a lone word of a longer name when it points at one zone only: "gate" -> "main gate"
+        self.zone_labels: list[tuple[str, str]] = [(z, z) for z in self.zones]
+        owners: dict[str, set[str]] = {}
+        for z in self.zones:
+            for w in z.split():
+                owners.setdefault(w, set()).add(z)
+        for w, zs in owners.items():
+            if len(w) >= 4 and len(zs) == 1 and w not in self.synonyms and w not in COLOUR_WORDS \
+                    and w not in STOPWORDS and w not in {z for z in self.zones}:
+                self.zone_labels.append((w, next(iter(zs))))
 
     # ------------------------------------------------------------------
     def parse(self, text: str, now: float | None = None) -> dict:
         now = now or time.time()
         original = text
+        english = to_english(text)               # Telugu / Hindi words, in their own script or English letters
+        if english["changed"]:
+            text = english["text"]
         t = " " + re.sub(r"[^\w:.\s-]", " ", text.lower()) + " "
         t = re.sub(r"\s+", " ", t)
+        t = self._spoken_times(t)
         rule: dict = {"text": original.strip(), "items": [], "zone": None, "camera": None,
                       "after": None, "before": None, "start_ts": None, "end_ts": None, "unknown": [],
-                      "plate": None, "plate_any": False, "tags": []}
+                      "plate": None, "plate_any": False, "tags": [],
+                      "not_zone": None, "not_tags": [], "not_items": [],
+                      "english": english["text"] if english["changed"] else None}
 
         # 0. number plates: "plate KA 01 AB 1234", "car 5AU5341", "number plate 5341"
         m = re.search(r"\b(?:number\s+plate|license\s+plate|licence\s+plate|registration|reg\.?|plate|number)"
@@ -182,7 +231,7 @@ class QueryParser:
             for tok in t.split():
                 c = clean_plate(tok)
                 if 4 <= len(c) <= 11 and re.search(r"\d", c) and re.search(r"[A-Z]", c) \
-                        and not re.fullmatch(r"\d{1,2}(AM|PM)", c) and not re.fullmatch(r"CAM\d+|CAMERA\d+", c):
+                        and not re.fullmatch(r"\d{1,4}(AM|PM)", c) and not re.fullmatch(r"CAM\d+|CAMERA\d+", c):
                     rule["plate"] = c
                     t = t.replace(f" {tok} ", " ")
                     break
@@ -190,27 +239,22 @@ class QueryParser:
             rule["plate_any"] = not rule["plate"]
             t = re.sub(r"\b(?:number plates?|license plates?|licence plates?|plates|registrations?)\b", " ", t)
 
+        # words that turn the next thing around: "without helmet", "other than trucks", "no bag", "not in the parking"
+        t = re.sub(r"\b(?:other than|apart from|aside from|as opposed to)\b", " not ", t)
+        t = re.sub(r"\b(?:without|except|excluding|besides|never|no)\b", " not ", t)
+
         # 1. zones (longest names first, so "main gate" beats "gate")
+        for lab, z in self.zone_labels:             # "not in the parking" -> everything except that zone
+            m = re.search(rf"\bnot\s+(?:(?:in|at|on|near|by|inside|from|around|the)\s+)*{re.escape(lab)}\b", t)
+            if m:
+                rule["not_zone"] = z
+                t = t.replace(m.group(0), " ")
+                break
         for z in self.zones:
             if re.search(rf"\b{re.escape(z)}\b", t):
                 rule["zone"] = z
                 t = re.sub(rf"\b{re.escape(z)}\b", " ", t)
                 break
-
-        if not rule["zone"]:  # one typo in a zone name: "main gtae", "parkng"
-            words = t.split()
-            for z in self.zones:
-                n = len(z.split())
-                for i in range(len(words) - n + 1):
-                    cand = " ".join(words[i:i + n])
-                    zw = z.split()
-                    if len(cand) >= 5 and (_close(cand, z) or all(
-                            a == b or (len(b) >= 4 and _close(a, b)) for a, b in zip(words[i:i + n], zw))):
-                        rule["zone"] = z
-                        t = " " + " ".join(words[:i] + words[i + n:]) + " "
-                        break
-                if rule["zone"]:
-                    break
 
         # 2. cameras: "camera 2", "cam2", "cam 1", or the camera's name
         m = re.search(r"\b(?:camera|cam)\s*(\d+)\b", t)
@@ -231,6 +275,27 @@ class QueryParser:
                 if rule["camera"]:
                     break
 
+        if not rule["zone"]:  # one typo in a zone name: "main gtae", "parkng"
+            words = t.split()
+            for z in self.zones:
+                n = len(z.split())
+                for i in range(len(words) - n + 1):
+                    cand = " ".join(words[i:i + n])
+                    zw = z.split()
+                    if len(cand) >= 5 and (_close(cand, z) or all(
+                            a == b or (len(b) >= 4 and _close(a, b)) for a, b in zip(words[i:i + n], zw))):
+                        rule["zone"] = z
+                        t = " " + " ".join(words[:i] + words[i + n:]) + " "
+                        break
+                if rule["zone"]:
+                    break
+        if not rule["zone"]:  # one word of a longer name: "gate" -> "main gate"
+            for lab, z in self.zone_labels[len(self.zones):]:
+                if re.search(rf"\b{re.escape(lab)}\b", t):
+                    rule["zone"] = z
+                    t = re.sub(rf"\b{re.escape(lab)}\b", " ", t)
+                    break
+
         # 3. times
         t = self._parse_times(t, rule, now)
 
@@ -245,60 +310,137 @@ class QueryParser:
                 t = t.replace(f" {phrase} ", " ")
         for phrase in sorted((v for v in self.extra_vocab if " " in v and v not in self.synonyms), key=len,
                              reverse=True):
+            m = re.search(rf"\bnot\s+(?:(?:a|an|the|any)\s+)?{re.escape(phrase)}\b", t)
+            if m:  # "without hard hat"
+                rule["not_tags"].append(phrase)
+                t = t.replace(m.group(0), " ")
             if f" {phrase} " in t:  # two-word things from the wider list: "hard hat", "face mask"
                 rule["tags"].append(phrase)
                 t = t.replace(f" {phrase} ", " ")
         tokens = [w for w in t.split() if w]
         seq: list[tuple[str, str | list[str]]] = []
-        for w in tokens:
+        neg = False                                  # a "not" is waiting for the thing it applies to
+        for idx, w in enumerate(tokens):
             key = w.replace("_", " ")
+            if key == "not":
+                neg = True
+                continue
+            if key == "or":
+                if seq:
+                    seq.append(("or", None))
+                continue
             if key not in self.synonyms and key not in COLOUR_WORDS and key not in ACTION_WORDS \
                     and key not in STOPWORDS and len(key) >= 4 and not key.isdigit():
                 key = self._fix_typo(key)
+            if key == "left" and ((tokens[idx - 1] if idx else "") in LEFT_NOT_ACTION_BEFORE
+                                  or (tokens[idx + 1] if idx + 1 < len(tokens) else "") in LEFT_NOT_ACTION_AFTER):
+                continue                             # "on the left side" is a place, not "left behind"
             if key in self.synonyms:
-                seq.append(("obj", key))
+                seq.append(("nobj" if neg else "obj", key))
+                neg = False
             elif key in COLOUR_WORDS:
-                seq.append(("col", COLOUR_WORDS[key]))
+                seq.append(("ncol" if neg else "col", COLOUR_WORDS[key]))
+                neg = False
             elif key in ACTION_WORDS:
-                if key != "left" or not rule["action"]:
+                if not neg and (key != "left" or not rule["action"]):
                     rule["action"] = ACTION_WORDS[key]
+                neg = False
             elif key in PLATE_WORDS:
                 rule["plate_any"] = rule["plate_any"] or not rule["plate"]
             elif key not in STOPWORDS and not key.isdigit() and len(key) > 1:
                 tag = self._tag_word(w)
                 if tag:
-                    rule["tags"].append(tag)
+                    (rule["not_tags"] if neg else rule["tags"]).append(tag)
                 else:
                     rule["unknown"].append(key)
+                neg = False
+        while seq and seq[-1][0] == "or":
+            seq.pop()
+        # "red or blue car" -> "red car or blue car"
+        spread: list[tuple[str, str | list[str]]] = []
+        i = 0
+        while i < len(seq):
+            if i + 3 < len(seq) and [k for k, _ in seq[i:i + 4]] == ["col", "or", "col", "obj"]:
+                spread += [seq[i], seq[i + 3], seq[i + 1], seq[i + 2], seq[i + 3]]
+                i += 4
+            else:
+                spread.append(seq[i])
+                i += 1
+        seq = spread
 
         items: list[dict] = []
-        pending_colour = None
+        not_objs: list[str] = []
+        pending_colour = pending_not_colour = None
+        or_next = False
         for kind, val in seq:
             if kind == "col":
                 pending_colour = val
+            elif kind == "ncol":
+                pending_not_colour = val
+            elif kind == "or":
+                or_next = True
+            elif kind == "nobj":
+                not_objs.append(val)
             else:
-                items.append({"word": val, "objects": self.synonyms[val], "colour": pending_colour})
-                pending_colour = None
+                spec = {"word": val, "objects": self.synonyms[val], "colour": pending_colour}
+                if pending_not_colour:
+                    spec["not_colour"] = pending_not_colour
+                if or_next and items:
+                    items[-1].setdefault("alts", []).append(spec)   # "red car or blue car": either one will do
+                else:
+                    items.append(spec)
+                pending_colour = pending_not_colour = None
+                or_next = False
         if pending_colour:  # "person in red" -> colour belongs to the last object
             if items and items[-1]["colour"] is None:
                 items[-1]["colour"] = pending_colour
             else:
                 items.append({"word": None, "objects": [], "colour": pending_colour})
+        if pending_not_colour and items and not items[-1].get("not_colour"):
+            items[-1]["not_colour"] = pending_not_colour             # "car not red"
         if rule["action"]:
             wanted = [o for o in ACTION_DEFAULT[rule["action"]] if o in self.classes] or ACTION_DEFAULT[rule["action"]]
             if not items:
-                word = "bag" if rule["action"] == "left_behind" else "person"
-                items.append({"word": word, "objects": wanted, "colour": None})
+                items.append({"word": ACTION_NOUN.get(rule["action"], "person"), "objects": wanted, "colour": None})
             elif not items[0].get("objects"):
                 items[0]["objects"] = wanted
-                items[0]["word"] = items[0].get("word") or ("bag" if rule["action"] == "left_behind" else "person")
+                items[0]["word"] = items[0].get("word") or ACTION_NOUN.get(rule["action"], "person")
             items[0]["action"] = rule["action"]
+        self._apply_not_objects(rule, items, not_objs)
         if (rule["plate"] or rule["plate_any"]) and not any(it.get("objects") for it in items):
             colour = items[0]["colour"] if items else None
             items = [{"word": "vehicle", "objects": [c for c in VEHICLE_CLASSES if c in self.classes]
                       or VEHICLE_CLASSES, "colour": colour}] + items[1:]
         rule["items"] = items
         return rule
+
+    def _apply_not_objects(self, rule: dict, items: list[dict], not_objs: list[str]) -> None:
+        """'vehicles other than trucks' removes trucks from the list; 'person without bag' means no bag nearby."""
+        def family(o: str) -> str:
+            return "vehicle" if o in VEHICLE_CLASSES or o == "bicycle" else "bag" if o in BAG_CLASSES else o
+
+        for word in not_objs:
+            objs = self.synonyms[word]
+            if not items:                            # "anything except trucks"
+                rest = [c for c in self.classes if c not in objs]
+                items.append({"word": "anything", "objects": rest, "colour": None})
+                continue
+            first = items[0].get("objects") or []
+            if first and {family(o) for o in objs} <= {family(o) for o in first}:
+                kept = [o for o in first if o not in objs]
+                if kept:
+                    items[0]["objects"] = kept
+            else:
+                rule["not_items"].append({"word": word, "objects": objs, "colour": None})
+
+    @staticmethod
+    def _spoken_times(t: str) -> str:
+        """'six pm' -> '6 pm', 'between two and four pm' -> 'between 2 and 4 pm', '3 o clock' -> '3:00'."""
+        names = "|".join(NUMBER_WORDS)
+        t = re.sub(rf"\b(between|from)\s+({names})\s+(and|to)\s+({names})\b",
+                   lambda m: f"{m.group(1)} {NUMBER_WORDS[m.group(2)]} {m.group(3)} {NUMBER_WORDS[m.group(4)]}", t)
+        t = re.sub(rf"\b({names})\b(?=\s*(?:am|pm|a\.m\.|p\.m\.|o clock)\b)", lambda m: str(NUMBER_WORDS[m.group(1)]), t)
+        return re.sub(r"\b(\d{1,2})\s+o\s*clock\b", r"\1:00", t)
 
     def _tag_word(self, word: str) -> str | None:
         if not self.extra_vocab:
@@ -316,16 +458,36 @@ class QueryParser:
         for v in self._vocab:
             if _close(word, v):
                 return v
+        as_english = fuzzy_word(word)              # "telupo" -> white
+        if as_english and (as_english in self.synonyms or as_english in COLOUR_WORDS):
+            return as_english
         return word
 
     # ------------------------------------------------------------------
     def _parse_times(self, t: str, rule: dict, now: float) -> str:
         today = datetime.fromtimestamp(now).replace(hour=0, minute=0, second=0, microsecond=0)
 
-        m = re.search(r"\blast\s+(\d+)\s*(minute|minutes|min|mins|hour|hours|hr|hrs|day|days)\b", t)
+        def unit_secs(unit: str) -> int:
+            return 60 if unit.startswith("min") else 3600 if unit.startswith("h") else 86400
+
+        # "2 hours ago", "an hour ago", "half an hour ago", "3 days ago": around that moment, with some slack
+        m = re.search(r"\b(\d+(?:\.\d+)?|an?|one|half an?)\s*(minutes?|mins?|hours?|hrs?|days?)\s+ago\b", t)
         if m:
-            n = int(m.group(1)); unit = m.group(2)
-            secs = n * (60 if unit.startswith("min") else 3600 if unit.startswith("h") else 86400)
+            raw = m.group(1)
+            n = 0.5 if raw.startswith("half") else 1.0 if raw in ("a", "an", "one") else float(raw)
+            unit = m.group(2)
+            if unit.startswith("d"):
+                rule["start_ts"] = (today - timedelta(days=int(n))).timestamp()
+                rule["end_ts"] = rule["start_ts"] + 86400
+            else:
+                secs = n * unit_secs(unit)
+                slack = max(600.0, secs * 0.5)
+                rule["start_ts"], rule["end_ts"] = now - secs - slack, min(now, now - secs + slack)
+            t = t.replace(m.group(0), " ")
+        m = re.search(r"\b(?:last|past)\s+(\d+|an?|one)?\s*(minutes?|mins?|hours?|hrs?|days?)\b", t)
+        if m:
+            n = int(m.group(1)) if m.group(1) and m.group(1).isdigit() else 1
+            secs = n * unit_secs(m.group(2))
             rule["start_ts"], rule["end_ts"] = now - secs, now
             t = t.replace(m.group(0), " ")
         if re.search(r"\blast night\b", t):
@@ -364,9 +526,12 @@ class QueryParser:
                 rule["after"], rule["before"] = (c - 30) % 1440, (c + 30) % 1440
                 t = t.replace(m.group(0), " ")
         for name in sorted(PERIODS, key=len, reverse=True):
-            if re.search(rf"\b(?:at |in the |during the )?{name}\b", t) and rule["after"] is None and rule["before"] is None:
+            m = re.search(rf"\b(this\s+)?(?:(?:at|in the|during the)\s+)?{name}\b", t)
+            if m and rule["after"] is None and rule["before"] is None:
                 rule["after"], rule["before"] = PERIODS[name]
-                t = re.sub(rf"\b(?:at |in the |during the )?{name}\b", " ", t)
+                if m.group(1) and rule["start_ts"] is None:      # "this morning" = today only
+                    rule["start_ts"], rule["end_ts"] = today.timestamp(), now + 60
+                t = t.replace(m.group(0), " ")
         return t
 
 
@@ -389,20 +554,42 @@ def in_time_window(ts: float, after: int | None, before: int | None) -> bool:
     return m < before
 
 
-def item_matches(item: dict, ev: dict) -> bool:
-    if item.get("action") and ev.get("action") != item["action"]:
+def _spec_matches(spec: dict, ev: dict) -> bool:
+    if spec.get("objects") and ev.get("object") not in spec["objects"]:
         return False
-    if item.get("objects") and ev.get("object") not in item["objects"]:
+    if spec.get("colour") and ev.get("colour") != spec["colour"]:
         return False
-    if item.get("colour") and ev.get("colour") != item["colour"]:
+    if spec.get("not_colour") and ev.get("colour") == spec["not_colour"]:
         return False
     return True
+
+
+def item_matches(item: dict, ev: dict) -> bool:
+    """One thing the user asked for. 'red car or blue car' is one item with an alternative."""
+    if item.get("action") and ev.get("action") != item["action"]:
+        return False
+    return _spec_matches(item, ev) or any(_spec_matches(a, ev) for a in item.get("alts") or [])
+
+
+def has_forbidden_companion(db, rule: dict, ev: dict, seconds: int = 10) -> bool:
+    """'person without bag': true when a bag was seen on the same camera at about the same time."""
+    nots = rule.get("not_items") or []
+    if not nots:
+        return False
+    near = db.query("SELECT * FROM events WHERE camera=? AND ts BETWEEN ? AND ? AND id != ?",
+                    (ev["camera"], ev["ts"] - seconds, ev["ts"] + seconds, ev.get("id") or -1))
+    return any(item_matches(n, r) for n in nots for r in near)
 
 
 def event_matches(rule: dict, ev: dict, item: dict | None = None, check_dates: bool = True) -> bool:
     """Does one event match a rule? item = which object in the rule to test (default: the first)."""
     if rule.get("zone") and (ev.get("zone") or "") != rule["zone"]:
         return False
+    if rule.get("not_zone") and (ev.get("zone") or "") == rule["not_zone"]:
+        return False
+    for tag in rule.get("not_tags") or []:
+        if f",{tag}," in (ev.get("tags") or ""):
+            return False
     if rule.get("camera") and ev.get("camera") != rule["camera"]:
         return False
     if not in_time_window(ev["ts"], rule.get("after"), rule.get("before")):
@@ -427,16 +614,31 @@ def event_matches(rule: dict, ev: dict, item: dict | None = None, check_dates: b
 def describe(rule: dict) -> list[dict]:
     """Small labelled chips for the dashboard: what we understood."""
     chips = []
-    for i, it in enumerate(rule.get("items") or []):
-        label = "with" if i else "looking for"
+
+    def words_of(it: dict) -> str:
         noun = it.get("word") or "anything"
         if it.get("colour") and it.get("objects") == ["person"]:
             words = f"{noun} in {it['colour']}"  # "person in red" reads better than "red person"
         else:
             words = " ".join(x for x in [it.get("colour"), noun] if x)
-        if it.get("action"):
+        if it.get("not_colour"):
+            words += f", not {it['not_colour']}"
+        return words
+
+    for i, it in enumerate(rule.get("items") or []):
+        label = "with" if i else "looking for"
+        words = " or ".join([words_of(it)] + [words_of(a) for a in it.get("alts") or []])
+        if it.get("action") == "crowd":
+            words = "crowd of people"
+        elif it.get("action"):
             words = f"{words} {ACTION_LABEL.get(it['action'], it['action'])}" if it["action"] != "fall" else f"{words}, possible fall"
         chips.append({"label": label, "value": words})
+    for n in rule.get("not_items") or []:
+        chips.append({"label": "without", "value": n.get("word") or "that"})
+    if rule.get("not_tags"):
+        chips.append({"label": "without", "value": ", ".join(rule["not_tags"])})
+    if rule.get("not_zone"):
+        chips.append({"label": "not in", "value": rule["not_zone"]})
     if rule.get("plate"):
         chips.append({"label": "plate", "value": rule["plate"]})
     elif rule.get("plate_any"):
@@ -455,4 +657,8 @@ def describe(rule: dict) -> list[dict]:
         s = datetime.fromtimestamp(rule["start_ts"]).strftime("%d %b %H:%M")
         e = datetime.fromtimestamp(rule["end_ts"]).strftime("%d %b %H:%M") if rule.get("end_ts") else "now"
         chips.append({"label": "dates", "value": f"{s} to {e}"})
+    if rule.get("english"):
+        chips.append({"label": "read as", "value": rule["english"]})
+    if rule.get("unknown"):                       # words we could not use: shown, never dropped silently
+        chips.append({"label": "not understood", "value": ", ".join(rule["unknown"][:5])})
     return chips

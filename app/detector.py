@@ -28,8 +28,11 @@ class Detector:
     drop to the small one if this computer is too slow for it."""
 
     def __init__(self, weights: Path | str, confidence: float = 0.35, image_size: int = 640,
-                 device: str = "cpu", classes: list[str] | None = None, budget_ms: float = 140):
+                 device: str = "cpu", classes: list[str] | None = None, budget_ms: float = 140,
+                 class_confidence: dict[str, float] | None = None):
         self.choice_note = ""
+        # stricter bar for things the model often invents (a rock as a "dog"): {class name: minimum confidence}
+        self.class_confidence = {str(k).lower(): float(v) for k, v in (class_confidence or {}).items()}
         if str(weights).lower() in ("auto", *SIZES):
             weights = self._pick(str(weights).lower(), image_size, device, budget_ms)
         weights = Path(weights)
@@ -100,6 +103,10 @@ class Detector:
         if len(boxes) and len(self.keep) != len(self.names):
             mask = np.array([int(c) in self.keep for c in boxes.cls])
             boxes = boxes[mask]
+        if len(boxes) and self.class_confidence:
+            ok = np.array([float(c) >= self.class_confidence.get(self.names.get(int(k), ""), 0.0)
+                           for c, k in zip(boxes.conf, boxes.cls)])
+            boxes = boxes[ok]
         return boxes
 
 

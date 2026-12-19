@@ -18,6 +18,14 @@ model:
   weights: auto
   auto_limit_ms: 140         # "auto" drops to the small model if the medium one is slower than this per frame
   confidence: 0.35
+  # A stricter bar for things the model often invents (a rock or a shadow seen as a "dog").
+  # Things below their number are not recorded at all. Remove a line to use `confidence` for it.
+  class_confidence:
+    dog: 0.60
+    cat: 0.60
+    umbrella: 0.50
+    handbag: 0.50
+    suitcase: 0.50
   image_size: 640
   device: cpu                  # "cpu", or "0" for an NVIDIA GPU
   # Which things to keep. Empty list [] = keep every class your model knows.

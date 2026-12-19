@@ -53,6 +53,10 @@ On Mac or Linux, run `./start.sh` in a terminal instead.
 - **Search:** type plain words. Try `red bike at the main gate`, `person with a backpack`,
   `man with a dog`, `car with plate KA01`, `people in the parking after 6pm`.
   If nothing is found, **Look closer** checks the last few seconds of video for that word.
+  Search also understands: `red car or blue car`, `cars not in the parking`, `vehicles other than trucks`,
+  `person without helmet`, `person with no bag`, `car not red`, `2 hours ago`, `in the last hour`,
+  `this morning`, `at 3 o'clock`, `after six pm`, and a lone place word (`gate` finds `main gate`).
+  The yellow chips under the box show exactly what it understood.
 - **Unusual:** every running, fall, bag left behind and loitering event, with filters.
 - **Live Watch:** say what to watch for, like `bag left behind`. WiseWatch pings you when it happens.
 - **Night Report:** busiest hours and anything unusual. It runs by itself each night, or press **Run now**.

@@ -125,16 +125,43 @@ def _reorder(out: list[str]) -> list[str]:
     return _postpositions(out)
 
 
+_ROMAN = sorted({(f.lower(), en) for en, forms in WORDS.items() for f in forms
+                 if f.isascii() and len(f) >= 5})
+# plain English words that happen to be in the list: they are translated but do not make the question "Telugu"
+ENGLISH_FORMS = {"cycle", "lorry"}
+# English small words: if the question already uses them, it is in English word order
+ENGLISH_ORDER = {"near", "on", "in", "with", "at", "by", "the", "a", "an", "of", "and", "from", "after", "before",
+                 "beside", "behind", "inside", "outside", "between"}
+
+
+def fuzzy_word(word: str) -> str | None:
+    """'telupo' -> 'white': a Telugu/Hindi word typed in English letters with one slip. None when unsure."""
+    from .query import _close          # late import: query.py imports this module
+    w = (word or "").lower()
+    if len(w) < 5 or not w.isascii():
+        return None
+    hits = {en for f, en in _ROMAN if _close(w, f)}
+    return hits.pop() if len(hits) == 1 else None
+
+
 def to_english(text: str) -> dict:
     """Returns {"text": English text for CLIP, "changed": bool, "language": "te"/"hi"/"en"/"mixed"}."""
     tokens = _TOKEN.findall(text or "")
     out, changed = [], False
-    for t in tokens:
+    for i, t in enumerate(tokens):
+        nxt = tokens[i + 1] if i + 1 < len(tokens) else ""
+        prev = tokens[i - 1] if i else ""
+        if t.isascii() and len(t) <= 3 and t.lower() in SKIP and (t.isupper() or nxt[:1].isdigit()
+                                                                  or prev[-1:].isdigit()):
+            out.append(t)                 # "KA 01 AB 1234": a plate's state code, not the Hindi word "ka"
+            continue
         ws, tr = _word(t)
-        changed |= tr and ws != [t]
+        changed |= tr and ws != [t] and t.lower() not in ENGLISH_FORMS
         out += ws
     if changed:
-        out = _reorder(out)
+        # a question that already uses English small words ("telupu car near gate") keeps its English order
+        english_order = any(t.lower() in ENGLISH_ORDER for t in tokens)
+        out = out if english_order else _reorder(out)
     te = bool(re.search(r"[\u0C00-\u0C7F]", text or ""))
     hi = bool(re.search(r"[\u0900-\u097F]", text or ""))
     lang = "te" if te and not hi else "hi" if hi and not te else "mixed" if changed else "en"
