@@ -39,6 +39,12 @@ unusual:
   bag_alone_share: 0.85
   loiter_max_move: 0.15
 
+# Protection for live pictures and saved recordings (see README: "Protecting streams and recordings")
+protection:
+  watermark: true            # stamp each viewer's login name and the time over every live picture they watch
+  access_log: true           # keep a list of who opened which camera or recording (data/access_log.jsonl)
+  max_streams_per_user: 10   # live pictures one login can hold open at once (0 = no limit)
+
 uploads:
   max_mb: 800              # biggest video you can upload from the dashboard
 

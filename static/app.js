@@ -210,7 +210,7 @@
     const title = evTitle(ev);
     $("#evTitle").textContent = title;
     if (hasClip(ev)) {
-      const v = el("video", { controls: true, muted: true, playsinline: true, preload: "auto", poster: snapUrl(ev.snapshot), "aria-label": t("Clip of {title}", { title }) });
+      const v = el("video", { controls: true, controlsList: "nodownload noremoteplayback", disablePictureInPicture: true, muted: true, playsinline: true, preload: "auto", poster: snapUrl(ev.snapshot), "aria-label": t("Clip of {title}", { title }) });
       v.muted = true;
       v.src = `/media/${encodeURIComponent(ev.camera)}`;
       const start = Math.max(0, (ev.video_pos || 0) - 1.5);
