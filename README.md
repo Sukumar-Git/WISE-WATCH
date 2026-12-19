@@ -101,6 +101,27 @@ Python: use **3.12** (3.11 and 3.13 also work). Python 3.14 is too new for PyTor
 
 ---
 
+## Phase 3 (MC-3): R3 Alerts and reports
+
+One more view under **Phase 2**: **Alerts & reports** (key **0**). It turns a live picture into evidence.
+
+- **Live source:** your **webcam**, an **RTSP camera**, a video address, or **Run the demo** (a sample video
+  played like a live camera). Browsers cannot open `rtsp://` themselves, so run a small gateway
+  (go2rtc or MediaMTX) next to the camera and paste its WebRTC (WHEP) address.
+- **Rule:** draw a zone on the picture, then choose **enters the zone** or **stays N seconds**, and which
+  object (person, car, ...). Every alert beeps, flashes and is listed with its time.
+- **Evidence:** each alert keeps frames from 2 s before, at the alert (with the box) and 2 s and 4 s after,
+  plus a short WebM clip. Each clip and frame gets a SHA-256 hash (SubtleCrypto).
+- **Export report (PDF):** a summary page, then one page per alert with the frames, timestamps, rule,
+  clip name and hash. **Evidence JSON** saves the same facts as data.
+- **Check a clip:** pick a clip file. It is hashed again and compared with this session's alerts, so a
+  changed file is reported as "No match".
+- **No video upload:** detection, clips, hashes and the PDF all happen in the page. The **Network check**
+  box counts the page's requests and shows "0 bytes of video uploaded".
+
+
+---
+
 ## Get WhatsApp alerts (optional, free)
 
 1. Get your free CallMeBot key by following the WhatsApp steps on https://www.callmebot.com .
