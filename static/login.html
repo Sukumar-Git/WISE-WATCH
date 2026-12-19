@@ -10,8 +10,11 @@
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/access.css">
+  <script src="/static/boot.js"></script>
 </head>
 <body class="login-page">
+  <div class="menu login-prefs" id="prefsHost"></div>
   <main class="login">
     <section class="login-side" aria-labelledby="loginTitle">
       <div class="login-box" data-enter>
@@ -66,7 +69,7 @@
 
         <details class="login-help">
           <summary>Forgot the password?</summary>
-          <p>Open the <code>.env</code> file in the WiseWatch folder (next to <code>start.bat</code>) with Notepad. Your login is on the lines <code>WISEWATCH_USERNAME</code> and <code>WISEWATCH_PASSWORD</code>. Change them there, save, and start WiseWatch again.</p>
+          <p data-i18n-html="login.help">Open the <code>.env</code> file in the WiseWatch folder (next to <code>start.bat</code>) with Notepad. Your login is on the lines <code>WISEWATCH_USERNAME</code> and <code>WISEWATCH_PASSWORD</code>. Change them there, save, and start WiseWatch again.</p>
         </details>
       </div>
       <p class="login-foot">Runs on this computer. Nothing is sent to the internet.</p>
@@ -93,9 +96,14 @@
     </section>
   </main>
 
+  <script src="/static/i18n/te.js"></script>
+  <script src="/static/i18n/hi.js"></script>
+  <script src="/static/i18n.js"></script>
+  <script src="/static/access.js"></script>
   <script>
   (() => {
     "use strict";
+    const t = window.I18N.t;
     const $ = (s) => document.querySelector(s);
     const form = $("#loginForm"), msg = $("#loginMsg"), btn = $("#signIn");
     const qs = new URLSearchParams(location.search);
@@ -107,9 +115,9 @@
       msg.className = "login-msg" + (kind ? " " + kind : "");
       msg.hidden = !text;
     }
-    if (qs.get("error") === "wait") say("Too many tries. Wait a minute, then try again.");
-    else if (qs.get("error")) say("That username or password is not right.");
-    else if (qs.get("out")) say("You are signed out.", "ok");
+    if (qs.get("error") === "wait") say(t("Too many tries. Wait a minute, then try again."));
+    else if (qs.get("error")) say(t("That username or password is not right."));
+    else if (qs.get("out")) say(t("You are signed out."), "ok");
 
     $("#username").focus();
 
@@ -119,7 +127,7 @@
       const show = pw.type === "password";
       pw.type = show ? "text" : "password";
       reveal.setAttribute("aria-pressed", String(show));
-      reveal.setAttribute("aria-label", show ? "Hide the password" : "Show the password");
+      reveal.setAttribute("aria-label", t(show ? "Hide the password" : "Show the password"));
       pw.focus();
     });
     // a gentle warning when Caps Lock is on
@@ -132,7 +140,7 @@
       const username = $("#username").value.trim(), password = pw.value;
       form.querySelectorAll(".field").forEach((f) => f.classList.remove("bad"));
       if (!username || !password) {
-        say(!username ? "Type your username." : "Type your password.");
+        say(t(!username ? "Type your username." : "Type your password."));
         (!username ? $("#username") : pw).closest(".field").classList.add("bad");
         (!username ? $("#username") : pw).focus();
         return;
@@ -148,24 +156,24 @@
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.ok) {
           btn.classList.remove("busy"); btn.classList.add("done");
-          $(".btn-label", btn).textContent = "Opening your cameras";
+          $(".btn-label", btn).textContent = t("Opening your cameras");
           setTimeout(() => { location.href = data.next || "/"; }, 350);
           return;
         }
-        say(data.detail || "That did not work. Try again.");
+        say(window.I18N.server(data.detail) || t("That did not work. Try again."));
         form.classList.remove("shake"); void form.offsetWidth; form.classList.add("shake");
         pw.select();
       } catch (err) {
-        say("WiseWatch is not answering. Is the start window still open?");
+        say(t("WiseWatch is not answering. Is the start window still open?"));
       }
       btn.disabled = false; btn.classList.remove("busy");
     });
 
     // the little camera on the right: a ticking clock and a search being typed
     const clock = $("#feedClock");
-    const tick = () => { clock.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }); };
+    const tick = () => { clock.textContent = window.I18N.time(new Date(), { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }); };
     tick(); setInterval(tick, 1000);
-    const lines = ["person in light blue near the walkway", "white van in the parking", "anyone loitering after 10 pm", "person with a backpack"];
+    const lines = ["person in light blue near the walkway", "white van in the parking", "anyone loitering after 10 pm", "person with a backpack"].map((x) => t(x));
     const typed = $("#typed");
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
       let li = 0, ci = lines[0].length, dir = -1, wait = 40;
