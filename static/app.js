@@ -644,10 +644,11 @@
   $("#q").addEventListener("input", (e) => parseLive(e.target.value, "#qChips"));
   $("#searchForm").addEventListener("submit", (e) => { e.preventDefault(); runSearch($("#q").value); });
 
-  async function runSearch(q) {
+  async function runSearch(q, opts = {}) {
     const grid = $("#results");
     const hint = $("#resHint");
     $("#closer").hidden = true;
+    $("#weakRow").hidden = true;
     grid.replaceChildren(...Array.from({ length: 8 }, () => el("div", { class: "skeleton" })));
     try {
       if (!q.trim()) {
@@ -658,8 +659,15 @@
         grid.replaceChildren(...evs.map((e) => eventCard(e, { tag: e.source === "live" ? "Live" : null })));
         return;
       }
-      const r = await api(`/api/search?q=${encodeURIComponent(q)}&limit=60`);
+      const r = await api(`/api/search?q=${encodeURIComponent(q)}&limit=60${opts.weak ? "&min_conf=0" : ""}`);
       chips("#qChips", r.understood);
+      if (r.hidden_weak) {   // weak detections are hidden unless asked for: they are often false alarms
+        $("#weakText").textContent = r.results.length
+          ? N("{n} weaker match hidden (the camera was not sure of it).", "{n} weaker matches hidden (the camera was not sure of them).", r.hidden_weak)
+          : "";
+        $("#weakRow").hidden = false;
+        $("#weakBtn").onclick = () => runSearch(q, { weak: true });
+      }
       $("#resTitle").textContent = t("Results for “{q}”", { q });
       $("#resCount").textContent = r.count ? N("{n} match", "{n} matches", r.count) : "";
       hint.hidden = !r.hint || !!r.look_closer;

@@ -156,6 +156,7 @@ def start_everything(settings=None, start_cameras: bool = True, detector=None):
                 image_size=int(s.get("model", "image_size", default=640)),
                 device=str(s.get("model", "device", default="cpu")),
                 classes=s.get("model", "classes", default=[]) or None,
+                class_confidence=s.get("model", "class_confidence", default={}) or None,
                 budget_ms=budget)
         except Exception as exc:
             S.model_error = str(exc)
@@ -582,7 +583,8 @@ def look_closer(body: dict = Body(...)):
 @app.get("/api/search")
 def search(q: str = Query("", max_length=300), limit: int = Query(60, ge=1, le=300),
            scope: str = Query("all", pattern="^(all|live|videos)$"), camera: str | None = Query(None, max_length=40),
-           min_conf: float = Query(0.0, ge=0, le=1), sort: str = Query("newest", pattern="^(newest|confident)$")):
+           min_conf: float | None = Query(None, ge=0, le=1),   # empty = hide weak matches, 0 = show them all
+           sort: str = Query("newest", pattern="^(newest|confident)$")):
     res = run_search(S.db, S.parser, q, limit=limit, scope=scope, camera=camera, min_conf=min_conf, sort=sort,
                      upload_ids=set(S.uploads))
     res["results"] = [_decorate(r) for r in res["results"]]

@@ -360,7 +360,9 @@ class Embedder:
 
         # --- 2. what the words say, in the detector's terms
         first = ((rule or {}).get("items") or [{}])[0]
-        objs, colour = list(first.get("objects") or []), first.get("colour")
+        alts = first.get("alts") or []
+        objs = list(dict.fromkeys(list(first.get("objects") or []) + [o for a in alts for o in a.get("objects") or []]))
+        colour = None if alts else first.get("colour")        # "red car or blue car": no single colour to favour
         notes, class_filtered = [], False
         if objs:
             om = mask & np.isin(meta["object"], objs)
@@ -370,7 +372,8 @@ class Embedder:
                 notes.append({"code": "none_detected", "word": first.get("word") or objs[0]})
         words = set(re.findall(r"[a-z]+", text.lower()))
         generic = {"the", "camera", "cam", "near", "in", "at", "on"}
-        asked_zones = [z for z in zones if (set(z.lower().split()) - generic) & words]
+        not_zone = (rule or {}).get("not_zone")                # "not in the parking" must not favour the parking
+        asked_zones = [z for z in zones if (set(z.lower().split()) - generic) & words and z.lower() != not_zone]
         asked_cams = [c for c, name in (camera_words or {}).items() if (set(name.lower().split()) - generic) & words]
         place_asked = bool(asked_zones or asked_cams)
         idx = np.flatnonzero(mask)

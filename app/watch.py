@@ -14,7 +14,7 @@ from typing import Callable
 
 from .db import Database
 from .notify import Notifier
-from .query import QueryParser, event_matches, item_matches
+from .query import QueryParser, event_matches, has_forbidden_companion, item_matches
 
 log = logging.getLogger("wisewatch.watch")
 
@@ -76,12 +76,13 @@ class LiveWatch:
     def matches(self, rule: dict, ev: dict) -> bool:
         items = rule.get("items") or []
         if not items:
-            return event_matches(rule, ev, check_dates=False)
+            return event_matches(rule, ev, check_dates=False) and not has_forbidden_companion(self.db, rule, ev)
         for i, item in enumerate(items):
             if not event_matches(rule, ev, item=item, check_dates=False):
                 continue
             others = [it for j, it in enumerate(items) if j != i]
-            if all(self._companion_seen(rule, ev, it) for it in others):
+            if all(self._companion_seen(rule, ev, it) for it in others) \
+                    and not has_forbidden_companion(self.db, rule, ev):
                 return True
         return False
 
