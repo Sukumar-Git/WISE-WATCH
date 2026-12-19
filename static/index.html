@@ -74,6 +74,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H9l-5 4v-14Z"/><path d="M8.5 10.5h7"/></svg>
         <span class="tab-text">Ask &amp; metrics</span><kbd>9</kbd>
       </button>
+      <button class="tab" role="tab" id="tab-alerts" aria-controls="panel-alerts" data-tab="alerts" data-key="0">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 19.5h18.4L12 3Z"/><path d="M12 10v4.5M12 17.2v.1"/></svg>
+        <span class="tab-text">Alerts &amp; reports</span><kbd>0</kbd>
+      </button>
     </nav>
 
     <div class="side-foot">
@@ -458,6 +462,90 @@
           <p class="hint">Basic re-identification: WiseWatch compares the CLIP embedding of one person's picture with people seen on other cameras and in your own clips. It goes by look (clothes, shape, colours), not by face, so two people dressed alike can be mixed up.</p>
           <div class="p2-people" id="p2People"></div>
           <div class="grid" id="p2Reid"></div>
+        </section>
+        <!-- ALERTS & REPORTS (R3) -->
+        <section class="panel" id="panel-alerts" role="tabpanel" aria-labelledby="tab-alerts" hidden>
+          <div class="panel-head row">
+            <div>
+              <h2>Live alerts and evidence</h2>
+              <p class="lead">Watch a webcam or an RTSP camera, draw a zone, and get an alert the moment someone steps into it. Each alert keeps frames, a video clip and its SHA-256 hash, and you can save everything as a PDF report. All of it runs in this browser.</p>
+            </div>
+            <div class="r1-chips">
+              <span class="pill" id="r3Status"><span class="dot"></span><span class="pill-text">Not connected</span></span>
+              <span class="pill"><span class="dot ok"></span><span class="pill-text" id="r3Fpsout">Idle</span></span>
+            </div>
+          </div>
+          <div class="r1-grid">
+            <div class="r1-card r1-player">
+              <div class="r1-head">
+                <div class="r1-tools">
+                  <select id="r3Source" aria-label="Video source">
+                    <option value="webcam">Webcam</option>
+                    <option value="whep">RTSP camera (via WebRTC gateway)</option>
+                    <option value="url">Video address</option>
+                    <option value="sample">Sample video as a live camera</option>
+                  </select>
+                  <span id="r3CamWrap"><select id="r3Cam" aria-label="Which camera"><option value="">Default camera</option></select></span>
+                  <button class="btn btn-primary btn-sm" id="r3Start" type="button">Start</button>
+                  <button class="btn btn-sm" id="r3Demo" type="button" title="Sample courtyard video, walkway zone and a person-enters rule">Run the demo</button>
+                </div>
+                <div class="r1-tools">
+                  <button class="btn btn-sm" id="r3ZoneDraw" type="button" title="Click points on the picture, double-click to finish">Draw zone</button>
+                  <button class="btn btn-sm btn-ghost" id="r3ZoneClear" type="button">Clear zone</button>
+                </div>
+              </div>
+              <label class="r3-url" id="r3UrlWrap" hidden><span class="muted">Address</span> <input type="text" id="r3Url" autocomplete="off" spellcheck="false"></label>
+              <div class="r1-stage r3-stage" id="r3Stage">
+                <video id="r3Player" playsinline muted></video>
+                <canvas id="r3Overlay"></canvas>
+                <div class="r1-empty" id="r3Empty">Press <b>Start</b> for your webcam, or <b>Run the demo</b> to try it with a sample video.</div>
+                <div class="r1-hint" id="r3ZoneHint" hidden>Click to add points. Double-click or press Enter to finish. Esc cancels.</div>
+              </div>
+              <p class="hint r3-help">RTSP cameras: browsers cannot open <code>rtsp://</code> directly. Run a free gateway such as go2rtc or MediaMTX on this computer or your network. It turns the camera into a WebRTC (WHEP) address that you paste above. The picture goes camera, gateway, this browser, and no further.</p>
+            </div>
+            <div class="r1-card r1-search">
+              <h3>Alert rule</h3>
+              <label class="r3-field">Name <input type="text" id="r3RuleName" value="Zone entry"></label>
+              <p class="r1-label">Object</p>
+              <div class="r1-classes" id="r3Classes"></div>
+              <div class="r1-two">
+                <label>Alert when it <select id="r3Trigger"><option value="enter">enters the zone</option><option value="dwell">stays in the zone</option></select></label>
+                <label id="r3DwellWrap" hidden>For at least (s) <input type="number" id="r3Dwell" min="1" step="1" value="5"></label>
+              </div>
+              <div class="r1-two">
+                <label>Quiet time per object (s) <input type="number" id="r3Cooldown" min="0" step="1" value="5"></label>
+                <label>Checks per second <select id="r3Fps"><option>2</option><option selected>4</option><option>6</option></select></label>
+              </div>
+              <div class="r1-two">
+                <label>Minimum confidence <span id="r3ConfOut" class="muted">40%</span><input type="range" id="r3Conf" min="25" max="90" step="5" value="40"></label>
+                <label>Clip length (s) <input type="number" id="r3Clip" min="3" max="60" step="1" value="8"></label>
+              </div>
+              <label class="r1-toggle"><input type="checkbox" id="r3Armed" checked> Alerts armed</label>
+            </div>
+          </div>
+          <div class="r1-grid">
+            <div class="r1-card">
+              <div class="r1-head">
+                <h3>Alerts <span class="muted" id="r3AlertCount">No alerts yet</span></h3>
+                <div class="r1-tools">
+                  <button class="btn btn-primary btn-sm" id="r3Report" type="button" disabled>Export report (PDF)</button>
+                  <button class="btn btn-sm" id="r3Manifest" type="button" disabled>Evidence file (JSON)</button>
+                  <button class="btn btn-sm btn-ghost" id="r3Clear" type="button">Clear</button>
+                </div>
+              </div>
+              <p class="muted r3-small" id="r3ReportHash"></p>
+              <ol class="r1-results r3-alerts" id="r3Alerts" aria-live="polite"></ol>
+            </div>
+            <div class="r1-card">
+              <h3>Check a clip</h3>
+              <p class="hint">Pick a video file. WiseWatch hashes it again and tells you if it is exactly the clip of one of these alerts.</p>
+              <input type="file" id="r3Check" accept="video/*">
+              <p class="r3-check" id="r3CheckOut" aria-live="polite"></p>
+              <h3 class="r3-gap">Network check</h3>
+              <div id="r3Net"></div>
+              <p class="hint">Open the browser's developer tools, Network tab, and watch it while an alert fires. You will see no video leave this page.</p>
+            </div>
+          </div>
         </section>
 
       </div>

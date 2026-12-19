@@ -293,8 +293,8 @@
   $("#camClose").addEventListener("click", () => closeModal($("#camModal")));
 
   // ------------------------------------------------------------ tabs
-  const TABS = ["overview", "search", "unusual", "watch", "report", "follow", "videos", "timeline", "ask"];
-  const TAB_NAMES = { overview: "Overview", search: "Search", unusual: "Unusual", watch: "Live Watch", report: "Night Report", follow: "Follow", videos: "Your videos", timeline: "Timeline", ask: "Ask & metrics" };
+  const TABS = ["overview", "search", "unusual", "watch", "report", "follow", "videos", "timeline", "ask", "alerts"];
+  const TAB_NAMES = { overview: "Overview", search: "Search", unusual: "Unusual", watch: "Live Watch", report: "Night Report", follow: "Follow", videos: "Your videos", timeline: "Timeline", ask: "Ask & metrics", alerts: "Alerts & reports" };
   function showTab(name, push = true) {
     if (!TABS.includes(name)) name = "overview";
     const changed = state.tab !== name;
@@ -316,10 +316,11 @@
     if (name === "follow") loadPeople();
     if (name === "unusual") { state.unseenUnusual = 0; updateBadge(); loadUnusual(); }
     if (name === "videos") loadVideos();
-    if (name === "timeline" || name === "ask") {
-      // Phase 2 views are ES modules, loaded the first time they are opened
-      import(name === "timeline" ? "/static/r1/r1.js" : "/static/r2.js")
-        .then((m) => m.show && m.show())
+    if (name !== "alerts" && window.__r3Loaded) import("/static/r3.js").then((m) => m.hide && m.hide());
+    if (name === "timeline" || name === "ask" || name === "alerts") {
+      // Phase 2 and 3 views are ES modules, loaded the first time they are opened
+      import(name === "timeline" ? "/static/r1/r1.js" : name === "ask" ? "/static/r2.js" : "/static/r3.js")
+        .then((m) => { if (name === "alerts") window.__r3Loaded = true; m.show && m.show(); })
         .catch((e) => toast("Could not open this view", e.message, { error: true }));
     }
   }
@@ -1266,8 +1267,9 @@
     run: '<path d="M7 5v14l11-7z"/>',
     timeline: '<path d="M3 7h18M3 12h18M3 17h18"/><circle cx="8" cy="7" r="1.6"/><circle cx="15" cy="12" r="1.6"/>',
     ask: '<path d="M4 5.5h16v10H9l-5 4v-14Z"/><path d="M8.5 10.5h7"/>',
+    alerts: '<path d="M12 3 2.8 19.5h18.4L12 3Z"/><path d="M12 10v4.5M12 17.2v.1"/>',
   };
-  const VIEW_HINT = { overview: "Cameras and today", search: "Find anything", unusual: "Falls, running, bags", watch: "Rules that ping you", report: "Last 24 hours", follow: "One person's path", videos: "Upload and search", timeline: "R1: all recordings, zones", ask: "R2: CLIP search, metrics" };
+  const VIEW_HINT = { overview: "Cameras and today", search: "Find anything", unusual: "Falls, running, bags", watch: "Rules that ping you", report: "Last 24 hours", follow: "One person's path", videos: "Upload and search", timeline: "R1: all recordings, zones", ask: "R2: CLIP search, metrics", alerts: "R3: zone alerts, PDF, hash" };
   let palItems = [], palSel = 0;
   function palChoices(q) {
     const tx = q.trim(), lo = tx.toLowerCase();
@@ -1330,7 +1332,7 @@
     const typing = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
     if (typing || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
     if (e.key === "/") { e.preventDefault(); openPalette(); return; }
-    const n = Number(e.key);
+    const n = e.key === "0" ? 10 : Number(e.key);
     if (n >= 1 && n <= TABS.length) { showTab(TABS[n - 1]); }
   });
 
