@@ -30,6 +30,7 @@ from .config import ROOT, Camera, load_settings
 from .db import Database
 from .follow import follow as follow_path
 from .notify import Notifier
+from .protect import NO_COPY_HEADERS, Protection
 from .query import QueryParser, describe
 from .report import build_report, save_report
 from .search import search as run_search
@@ -95,6 +96,7 @@ class State:
         self.tagger = None
         self.uploads: dict = {}  # camera id -> worker reading an uploaded video once
         self.auth: Auth | None = None
+        self.protect: Protection | None = None   # watermark, access log and stream limit (app/protect.py)
         self.clip = None       # phase 2: CLIP for 'ask in words' and re-identification
         self.embedder = None
         self.acc_job: dict = {}
@@ -307,6 +309,19 @@ def _live_camera(cam_id: str) -> bool:
     return cam_id not in S.uploads and S.settings is not None and S.settings.camera(cam_id) is not None
 
 
+def _protect() -> Protection:
+    """Watermark, access log and stream limit. Made from config.yaml (protection:) the first time it is needed."""
+    if S.protect is None:
+        S.protect = Protection(S.settings)
+    return S.protect
+
+
+def _who(request: Request) -> tuple[str, str, str]:
+    """(login name, role, address) of whoever is asking, as the login gate saw them."""
+    client = request.scope.get("client") or ("", 0)
+    return request.scope.get("ww_user") or "guest", request.scope.get("ww_role") or "?", client[0]
+
+
 app.add_middleware(LoginGate, get_auth=_auth, login_page=STATIC / "login.html", live_camera=_live_camera)
 
 
@@ -427,43 +442,63 @@ def overview():
 
 # ---------------------------------------------------------------- cameras
 @app.get("/api/cameras/{cam_id}/frame.jpg")
-def camera_frame(cam_id: str):
+async def camera_frame(cam_id: str, request: Request):
     w = S.workers.get(cam_id)
     if w:
         w.viewed_ts = time.time()
     if not w or not w.latest_jpeg:
         raise HTTPException(404, "No picture from this camera yet")
-    return Response(w.latest_jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+    user, _, _ = _who(request)
+    jpg = await asyncio.to_thread(_protect().stamp, w.latest_jpeg, user)   # this person's name and the time on it
+    return Response(jpg, media_type="image/jpeg", headers=NO_COPY_HEADERS)
 
 
 @app.get("/api/cameras/{cam_id}/stream")
-async def camera_stream(cam_id: str):
+async def camera_stream(cam_id: str, request: Request):
     w = S.workers.get(cam_id)
     if not w:
         raise HTTPException(404, "Unknown camera")
+    prot = _protect()
+    user, role, ip = _who(request)
+    if not prot.open_stream(user):
+        prot.log(user, role, "stream_refused", cam_id, ip, f"more than {prot.max_streams} live streams open")
+        raise HTTPException(429, "Too many live pictures are open for this login. Close one and try again.")
+    prot.log(user, role, "stream", cam_id, ip)
 
     async def frames():
         last = None
-        while True:
-            w.viewed_ts = time.time()  # tells the camera that somebody is watching
-            jpg = w.latest_jpeg
-            if jpg is not None and jpg is not last:
-                last = jpg
-                yield b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + str(len(jpg)).encode() + b"\r\n\r\n" + jpg + b"\r\n"
-            await asyncio.sleep(0.08)
+        try:
+            while True:
+                w.viewed_ts = time.time()  # tells the camera that somebody is watching
+                jpg = w.latest_jpeg
+                if jpg is not None and jpg is not last:
+                    last = jpg
+                    out = await asyncio.to_thread(prot.stamp, jpg, user)   # a copy stamped for this viewer only
+                    yield b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + str(len(out)).encode() + b"\r\n\r\n" + out + b"\r\n"
+                await asyncio.sleep(0.08)
+        finally:
+            prot.close_stream(user)   # runs when the browser closes the picture, so the count never leaks
 
-    return StreamingResponse(frames(), media_type="multipart/x-mixed-replace; boundary=frame")
+    return StreamingResponse(frames(), media_type="multipart/x-mixed-replace; boundary=frame", headers=NO_COPY_HEADERS)
 
 
 @app.get("/media/{cam_id}")
-def camera_video(cam_id: str):
+def camera_video(cam_id: str, request: Request):
     cam = S.settings.camera(cam_id)
     if not cam or not cam.is_file:
         raise HTTPException(404, "This camera has no video file")
     path = Path(cam.resolved_source())
     if not path.exists():
         raise HTTPException(404, "Video file not found")
-    return FileResponse(path)
+    user, role, ip = _who(request)
+    _protect().log(user, role, "recording", cam_id, ip)   # who opened this saved video, and when
+    return FileResponse(path, headers=NO_COPY_HEADERS)
+
+
+@app.get("/api/protection")
+def protection_status(limit: int = Query(50, ge=1, le=200)):
+    """Admins only (the login gate refuses viewers): what protection is on, streams open now, and who watched what."""
+    return _protect().status(limit)
 
 
 # ---------------------------------------------------------------- events + search

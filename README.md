@@ -159,6 +159,27 @@ All model files are already in the `models` folder, so nothing downloads during 
 
 ---
 
+## Protecting streams and recordings
+
+Every live picture is **stamped with the name of the person watching and the time**, tiled over the
+whole picture. Each person gets their own stamped copy (the camera's own picture is not changed), so if
+a screen recording or phone photo leaks, it shows whose login it came from. This applies to the camera
+wall, the big camera view and the viewer page.
+
+- **Who watched what:** every time a login opens a live camera or a saved recording, WiseWatch notes
+  the name, the camera, the time and the address. Admins can read the list at `/api/protection`
+  (it also shows how many live pictures each login has open). The file is `data/access_log.jsonl`.
+- **Limit per login:** one login can hold `max_streams_per_user` live pictures open at once (10 by default).
+  More than that is refused with "429", so one stolen login cannot pull every camera many times over.
+- **Recordings:** sent so that browsers and proxies keep no copy, and the video player's download button
+  is hidden. Viewers cannot open recordings at all.
+- **Settings:** the `protection:` block in `config.yaml` switches each part on or off.
+
+Honest limit: nothing can stop someone from filming their own screen. The stamp is there so that a
+leak can be traced, not prevented. The hidden download button is a courtesy, not a lock.
+
+---
+
 ## Honest limits
 
 - **Number plates** are read when the plate is at least about 11 pixels tall in the picture.
