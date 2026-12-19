@@ -15,6 +15,7 @@ from __future__ import annotations
 import gzip
 import json
 import logging
+import re
 import threading
 import time
 import urllib.request
@@ -23,6 +24,7 @@ from pathlib import Path
 import numpy as np
 
 from .config import ROOT
+from .search import level
 
 log = logging.getLogger("wisewatch.phase2")
 
@@ -181,6 +183,7 @@ class Embedder:
         self.per_image_ms = 0.0
         self._mat = None  # cached matrix for searching
         self._mat_n = -1
+        self._meta: dict = {}
 
     def start(self):
         if self._thread and self._thread.is_alive():
@@ -289,10 +292,15 @@ class Embedder:
         n = self.done()
         if self._mat is not None and self._mat_n == n:
             return self._mat
-        rows = self.db.query("SELECT track_uid, event_id, camera, object, source, ts, snap_key, crop, frame "
-                             "FROM clip_embeds WHERE crop IS NOT NULL")
+        # the event and track facts ride along (colour, place, detector confidence) so a question can use them
+        rows = self.db.query(
+            "SELECT c.track_uid, c.event_id, c.camera, c.object, c.source, c.ts, c.snap_key, c.crop, c.frame, "
+            "e.colour AS colour, e.zone AS zone, COALESCE(t.conf, e.conf) AS det_conf "
+            "FROM clip_embeds c LEFT JOIN events e ON e.id = c.event_id LEFT JOIN tracks t ON t.track_uid = c.track_uid "
+            "WHERE c.crop IS NOT NULL")
         if not rows:
             self._mat, self._mat_n = ([], np.zeros((0, 512)), np.zeros((0, 512))), n
+            self._meta = {}
             return self._mat
         if all(len(r["crop"]) == len(rows[0]["crop"]) == len(r["frame"]) for r in rows):
             # every vector has the same size: turn them all into numbers in one go (much quicker than one by one)
@@ -303,44 +311,122 @@ class Embedder:
             frame = np.stack([_vec(r["frame"]) for r in rows])
         for r in rows:
             r.pop("crop"), r.pop("frame")
+        # the same facts as plain arrays, so a question can pick a scope / object / colour in one vectorised step
+        self._meta = {k: np.array([r.get(k) or "" for r in rows], dtype=str)    # "" = not known
+                      for k in ("camera", "object", "source", "colour", "zone")}
+        self._meta["det"] = np.array([0.5 if r.get("det_conf") is None else float(r["det_conf"]) for r in rows])
         self._mat, self._mat_n = (rows, crop, frame), n
         return self._mat
 
     # ---- R2: ask in words
-    def ask(self, text: str, limit: int = 24, camera_words: dict[str, str] | None = None) -> dict:
+    def ask(self, text: str, limit: int = 24, camera_words: dict[str, str] | None = None, scope: str | None = None,
+            camera: str | None = None, upload_ids=(), rule: dict | None = None, zones=(), min_match: float = 0.3) -> dict:
+        """Rank tracked objects for a sentence.
+
+        1. CLIP (picture-and-words embeddings) gives every picture a similarity to the sentence.
+        2. The detector's facts sharpen it: when the words name a thing (bike, car, dog) only objects the detector
+           saw as that thing are ranked (CLIP on small CCTV crops alone puts people first for "dog"); a colour and
+           a place named in the words add a lift.
+        3. Each result gets a `match` confidence (0..1) = how sure the detector is x how well it agrees with the
+           colour and place asked for x how strongly CLIP prefers the picture. Free words the detector does not
+           know ("tripod") rest on CLIP alone, so they are capped lower."""
         text = (text or "").strip()
         if not text:
-            return {"results": [], "ms": 0}
+            return {"results": [], "ms": 0, "searched": 0, "found": 0, "scope": scope or "all", "notes": []}
         t0 = time.perf_counter()
         prompts = [text, f"a CCTV photo of {text}", f"a security camera picture of {text}"]
         q = self.clip.encode_text(prompts).mean(axis=0)
         q /= np.linalg.norm(q) + 1e-9
         t_text = (time.perf_counter() - t0) * 1000
         rows, crop, frame = self._matrix()
+        base = {"scope": scope or "all", "notes": [], "facts": {}}
         if not rows:
-            return {"results": [], "ms": round(t_text, 1), "searched": 0}
-        score = 0.65 * (crop @ q) + 0.35 * (frame @ q)
-        # Camera names count too: "near the gate" leans toward the Gate Camera.
-        words = set(text.lower().replace(",", " ").split())
-        boost = {cam for cam, name in (camera_words or {}).items()
-                 if words & {w for w in name.lower().split() if len(w) > 2 and w != "camera"}}
-        if boost:
-            score = score + np.array([0.02 if r["camera"] in boost else 0.0 for r in rows])
-        order = np.argsort(-score)
+            return {**base, "results": [], "ms": round(t_text, 1), "searched": 0, "found": 0}
+        meta = self._meta
+        upload_ids = set(upload_ids or ())
+        n = len(rows)
+
+        # --- 1. only the place being searched: live cameras, or your own videos, or one camera/video
+        src, cam = meta["source"], meta["camera"]
+        if scope == "videos":
+            mask = src == "upload"
+        elif scope == "live":
+            mask = np.isin(src, ["live", "demo"]) & ~np.isin(cam, list(upload_ids))
+        else:
+            mask = np.ones(n, bool)
+        if camera:
+            mask = mask & (cam == camera)
+        in_pool = int(mask.sum())
+
+        # --- 2. what the words say, in the detector's terms
+        first = ((rule or {}).get("items") or [{}])[0]
+        objs, colour = list(first.get("objects") or []), first.get("colour")
+        notes, class_filtered = [], False
+        if objs:
+            om = mask & np.isin(meta["object"], objs)
+            if om.any():
+                mask, class_filtered = om, True
+            else:
+                notes.append({"code": "none_detected", "word": first.get("word") or objs[0]})
+        words = set(re.findall(r"[a-z]+", text.lower()))
+        generic = {"the", "camera", "cam", "near", "in", "at", "on"}
+        asked_zones = [z for z in zones if (set(z.lower().split()) - generic) & words]
+        asked_cams = [c for c, name in (camera_words or {}).items() if (set(name.lower().split()) - generic) & words]
+        place_asked = bool(asked_zones or asked_cams)
+        idx = np.flatnonzero(mask)
+        if idx.size == 0:
+            return {**base, "results": [], "ms": round((time.perf_counter() - t0) * 1000, 1), "text_ms": round(t_text, 1),
+                    "searched": in_pool, "found": 0, "notes": notes}
+
+        sim = (0.65 * (crop @ q) + 0.35 * (frame @ q))[idx]
+        det = meta["det"][idx]
+        col_have = meta["colour"][idx] != ""
+        col_ok = (meta["colour"][idx] == colour) if colour else np.zeros(idx.size, bool)
+        place_ok = (np.isin(meta["zone"][idx], asked_zones) | np.isin(cam[idx], asked_cams)) if place_asked \
+            else np.zeros(idx.size, bool)
+        rank = sim + 0.05 * det + (0.06 * col_ok if colour else 0) + (0.04 * place_ok if place_asked else 0)
+
+        # --- 3. match confidence
+        lo = float(np.percentile(sim, 50))
+        hi = float(np.percentile(sim, 99.5)) if idx.size > 20 else float(sim.max())
+        rel = np.clip((sim - lo) / max(hi - lo, 1e-3), 0, 1)             # how much CLIP prefers it within this pool
+        if class_filtered:
+            match = det * (0.7 + 0.3 * rel)
+        else:
+            match = 0.6 * np.clip((sim - 0.20) / 0.10, 0, 1) * (0.5 + 0.5 * rel)
+        if colour:
+            match = match * np.where(col_ok, 1.0, np.where(col_have, 0.6, 0.85))
+        if place_asked:
+            match = match * np.where(place_ok, 1.0, 0.85)
+        match = np.clip(match, 0, 0.99)
+
+        order = np.argsort(-rank)
         seen, out = set(), []
-        for i in order:
-            r = rows[int(i)]
+        found = int((match >= min_match).sum())
+        for j in order:
+            if match[j] < min_match:
+                continue
+            r = rows[int(idx[j])]
             # the demo week and the looping sample videos repeat the same picture: show each one once
-            dup = (r["camera"], r["object"], round(float(score[i]), 3))
+            dup = (r["camera"], r["object"], round(float(rank[j]), 3))
             if r["snap_key"] in seen or dup in seen:
                 continue
             seen.update((r["snap_key"], dup))
-            out.append({**r, "score": round(float(score[i]), 4)})
+            out.append({**r, "score": round(float(rank[j]), 4), "match": round(float(match[j]), 3),
+                        "match_level": level(float(match[j])), "confidence": round(float(det[j]), 3),
+                        "confidence_level": level(float(det[j]))})
             if len(out) >= limit:
                 break
+        if colour and class_filtered and out and not any(r.get("colour") == colour for r in out[:5]):
+            notes.append({"code": "colour_differs", "colour": colour})
+        if not out and not notes:
+            notes.append({"code": "weak", "best": round(float(match.max()), 3)})
         ms = (time.perf_counter() - t0) * 1000
-        return {"results": out, "ms": round(ms, 1), "text_ms": round(t_text, 1), "searched": len(rows),
-                "boosted_cameras": sorted(boost)}
+        return {**base, "results": out, "ms": round(ms, 1), "text_ms": round(t_text, 1), "searched": in_pool,
+                "found": found, "notes": notes,
+                "facts": {"objects": objs, "colour": colour, "places": sorted(set(asked_zones) | {
+                    (camera_words or {}).get(c, c) for c in asked_cams})},
+                "boosted_cameras": sorted(asked_cams)}
 
     # ---- R2: re-identification
     def people(self, limit: int = 60) -> list[dict]:
@@ -471,3 +557,56 @@ def run_accuracy(model_files: list[Path], conf: float = 0.35, eval_dir: Path = E
     n_boxes = sum(1 for f in frames for b in f["boxes"] if not b["difficult"])
     return {"when": time.time(), "confidence": conf, "iou": 0.5, "frames": len(frames), "labelled_boxes": n_boxes,
             "source": meta["source"], "rule": meta["rule"], "classes": meta["classes"], "models": results}
+
+
+# ---------------------------------------------------------------- R2: how good is searching by words?
+TEXT_QUERIES = {   # detector class -> the words a guard would type
+    "person": ["a person", "people walking"],
+    "car": ["a car", "a car parked on the road"],
+    "bicycle": ["a bicycle", "a bike"],
+    "motorcycle": ["a motorbike", "a scooter"],
+    "bus": ["a bus", "a large bus"],
+}
+
+
+def _average_precision(hits: list[bool]) -> float:
+    """Mean of the precision at every right answer in a ranked list (1.0 = every right one is on top)."""
+    good, total = 0, 0.0
+    for i, h in enumerate(hits, 1):
+        if h:
+            good += 1
+            total += good / i
+    return total / good if good else 0.0
+
+
+def run_text_eval(clip: Clip, eval_dir: Path = EVAL_DIR, k: int = 10, on_progress=None) -> dict:
+    """Searching by words, measured. The same 200 hand-labelled frames: for each query (words), rank all 200
+    frames by CLIP similarity and check the top k against the human labels. precision@k = how many of the top
+    k really contain that thing; AP = how early the right frames come."""
+    from PIL import Image
+    meta = json.loads((eval_dir / "labels.json").read_text())
+    frames = meta["frames"]
+    t0 = time.perf_counter()
+    vecs = []
+    for i in range(0, len(frames), 16):
+        imgs = [Image.open(eval_dir / f["file"]).convert("RGB") for f in frames[i:i + 16]]
+        vecs.append(clip.encode_images(imgs))
+        if on_progress:
+            on_progress(min(1.0, (i + 16) / len(frames)))
+    emb = np.concatenate(vecs)
+    out = []
+    for cls, phrases in TEXT_QUERIES.items():
+        if cls not in meta["classes"]:
+            continue
+        truth = np.array([any(b["cls"] == cls and not b["difficult"] for b in f["boxes"]) for f in frames])
+        for words in phrases:
+            q = clip.encode_text([words, f"a CCTV photo of {words}"]).mean(axis=0)
+            q /= np.linalg.norm(q) + 1e-9
+            order = np.argsort(-(emb @ q))
+            hits = [bool(truth[j]) for j in order]
+            out.append({"query": words, "class": cls, "positives": int(truth.sum()),
+                        "precision_at_k": round(sum(hits[:k]) / k, 3), "ap": round(_average_precision(hits), 3)})
+    return {"when": time.time(), "frames": len(frames), "k": k, "queries": out,
+            "mean_precision_at_k": round(float(np.mean([q["precision_at_k"] for q in out])), 3),
+            "mean_ap": round(float(np.mean([q["ap"] for q in out])), 3),
+            "seconds": round(time.perf_counter() - t0, 1), "source": meta["source"]}
