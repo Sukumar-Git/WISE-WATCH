@@ -138,7 +138,7 @@ class Database:
     # columns added after the first version: add them to an older database file
     EXTRA_COLUMNS = {
         "events": {"action": "TEXT", "plate": "TEXT", "plate_conf": "REAL", "tags": "TEXT"},
-        "tracks": {"path": "TEXT", "plate": "TEXT", "plate_conf": "REAL", "action": "TEXT"},
+        "tracks": {"path": "TEXT", "plate": "TEXT", "plate_conf": "REAL", "action": "TEXT", "conf": "REAL"},
     }
 
     def _migrate(self):
@@ -225,14 +225,15 @@ class Database:
 
     # --- tracks ---------------------------------------------------------------
     _UPSERT_TRACK = """INSERT INTO tracks (track_uid, camera, object, colour, first_ts, last_ts,
-                       first_x, first_y, last_x, last_y, max_move, zone, snapshot, source, first_event, path)
+                       first_x, first_y, last_x, last_y, max_move, zone, snapshot, source, first_event, path, conf)
                    VALUES (:track_uid, :camera, :object, :colour, :first_ts, :last_ts,
-                       :first_x, :first_y, :last_x, :last_y, :max_move, :zone, :snapshot, :source, :first_event, :path)
+                       :first_x, :first_y, :last_x, :last_y, :max_move, :zone, :snapshot, :source, :first_event, :path, :conf)
                    ON CONFLICT(track_uid) DO UPDATE SET
                        last_ts=excluded.last_ts, last_x=excluded.last_x, last_y=excluded.last_y,
                        max_move=MAX(tracks.max_move, excluded.max_move),
                        colour=excluded.colour, zone=COALESCE(excluded.zone, tracks.zone),
-                       path=COALESCE(excluded.path, tracks.path)"""
+                       path=COALESCE(excluded.path, tracks.path),
+                       conf=COALESCE(excluded.conf, tracks.conf)"""
 
     def upsert_track(self, t: dict):
         self.upsert_tracks([t])
@@ -241,7 +242,7 @@ class Database:
         """Save many tracks in one go (one commit instead of one per track)."""
         if not tracks:
             return
-        rows = [{"path": None, **{k: _plain(v) for k, v in t.items()}} for t in tracks]
+        rows = [{"path": None, "conf": None, **{k: _plain(v) for k, v in t.items()}} for t in tracks]
         with self._lock:
             self.conn.executemany(self._UPSERT_TRACK, rows)
             self.conn.commit()
