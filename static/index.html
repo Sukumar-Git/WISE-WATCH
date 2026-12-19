@@ -11,6 +11,8 @@
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/access.css">
+  <script src="/static/boot.js"></script>
   <script>try { if (localStorage.getItem("ww-side") === "slim") document.documentElement.classList.add("slim"); } catch (e) {}</script>
 </head>
 <body>
@@ -120,6 +122,7 @@
         <span class="pill" id="pillPlates" title="Number plate reading"><span class="dot"></span><span class="pill-text">Plates</span></span>
         <span class="pill" id="pillPhone" title="WhatsApp alerts"><span class="dot"></span><span class="pill-text">Alerts</span></span>
         <span class="clock" id="clock" aria-hidden="true">--:--</span>
+        <div class="menu" id="prefsHost"></div>
         <div class="menu">
           <button class="user" id="userBtn" type="button" aria-expanded="false" aria-controls="userMenu" aria-label="Account">
             <span class="avatar" id="userAvatar" aria-hidden="true">A</span>
@@ -342,7 +345,7 @@
           <p class="field-error" id="videoError" hidden></p>
           <div class="results-head"><h3>Your videos</h3><span class="muted" id="videoCount"></span></div>
           <ul class="list" id="videoList"></ul>
-          <p class="tip-box">For the demo: film a friend running past, or leaving a bag on a bench and walking away, then add it here. The Unusual view will flag it. To see the running check straight away, add <code>courtyard_3x_speed_running_test.mp4</code> from the samples folder: it is the courtyard clip played three times faster.</p>
+          <p class="tip-box" data-i18n-html="videos.tip">For the demo: film a friend running past, or leaving a bag on a bench and walking away, then add it here. The Unusual view will flag it. To see the running check straight away, add <code>courtyard_3x_speed_running_test.mp4</code> from the samples folder: it is the courtyard clip played three times faster.</p>
         </section>
         <!-- TIMELINE (R1) -->
         <section class="panel" id="panel-timeline" role="tabpanel" aria-labelledby="tab-timeline" hidden>
@@ -370,7 +373,7 @@
               <div class="r1-stage" id="r1Stage">
                 <video id="r1Player" playsinline controls muted></video>
                 <canvas id="r1Overlay"></canvas>
-                <div class="r1-empty" id="r1Empty">Press <b>Load 3 samples</b> or add your own videos to build one timeline.</div>
+                <div class="r1-empty" id="r1Empty" data-i18n-html="r1.empty">Press <b>Load 3 samples</b> or add your own videos to build one timeline.</div>
                 <div class="r1-hint" id="r1ZoneHint" hidden>Click to add points. Double-click or press Enter to finish. Esc cancels.</div>
               </div>
             </div>
@@ -526,6 +529,10 @@
 
   <div class="toasts" id="toasts" aria-live="assertive"></div>
 
+  <script src="/static/i18n/te.js"></script>
+  <script src="/static/i18n/hi.js"></script>
+  <script src="/static/i18n.js"></script>
+  <script src="/static/access.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

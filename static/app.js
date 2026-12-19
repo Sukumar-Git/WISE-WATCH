@@ -2,6 +2,7 @@
 (() => {
   "use strict";
 
+  const I = window.I18N, t = I.t, N = I.n, A = window.WWA || { notify() {}, prefs: {} };
   const $ = (sel, root = document) => root.querySelector(sel);
   const el = (tag, attrs = {}, ...kids) => {
     const n = document.createElement(tag);
@@ -39,24 +40,24 @@
     try {
       res = await fetch(path, init);
     } catch (e) {
-      throw new Error("WiseWatch is not answering. Is the start window still open?");
+      throw new Error(t("WiseWatch is not answering. Is the start window still open?"));
     }
     if (res.status === 401) {
       // the login ran out or someone signed out in another tab: back to the login page
       location.href = "/login?next=" + encodeURIComponent("/" + location.hash);
-      throw new Error("Please sign in again.");
+      throw new Error(t("Please sign in again."));
     }
     let data = null;
     try { data = await res.json(); } catch (e) { /* not json */ }
     if (!res.ok) {
-      const msg = data && data.detail ? (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)) : `Request failed (${res.status})`;
+      const msg = data && data.detail ? (typeof data.detail === "string" ? I.server(data.detail) : JSON.stringify(data.detail)) : t("Request failed ({code})", { code: res.status });
       throw new Error(msg);
     }
     return data;
   }
 
   const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
-  const fmtNum = (n) => Number(n || 0).toLocaleString();
+  const fmtNum = (n) => I.num(n);
 
   const COLOURS = {
     red: "#EF4444", orange: "#F97316", yellow: "#EAB308", green: "#22C55E", blue: "#3B82F6",
@@ -72,17 +73,16 @@
   const SEV = { fall: "red", left_behind: "red", running: "amber", loitering: "amber", crowd: "amber" };
   const ACT = { running: "Running", fall: "Possible fall", left_behind: "Bag left behind", loitering: "Loitering", crowd: "Sudden crowd" };
   const sevOf = (ev) => (ev && ev.action ? SEV[ev.action] || "amber" : null);
-  const actLabel = (ev) => ev.action_label || ACT[ev.action] || ev.action;
+  const actLabel = (ev) => I.tc("action", ev.action_label || ACT[ev.action] || ev.action);
   const tagList = (ev) => ev.tag_list || (ev.tags ? String(ev.tags).split(",").filter(Boolean) : []);
   const PLURAL = { person: "people", bus: "buses", motorcycle: "motorbikes" };
 
-  function objName(obj) { return NAMES[obj] || (obj ? obj[0].toUpperCase() + obj.slice(1) : "Object"); }
+  function objName(obj) { return t(NAMES[obj] || (obj ? obj[0].toUpperCase() + obj.slice(1) : "Object")); }
   function evTitle(ev) {
     const o = ev.object;
     if (!ev.colour) return objName(o);
-    if (o === "person") return `Person in ${ev.colour}`;
-    const c = ev.colour[0].toUpperCase() + ev.colour.slice(1);
-    return `${c} ${objName(o).toLowerCase()}`;
+    if (o === "person") return t("Person in {colour}", { colour: I.colour(ev.colour, o, "clothes").toLowerCase() });
+    return t("{colour} {object}", { colour: I.colour(ev.colour, o, "adj"), object: objName(o).toLowerCase() });
   }
   function cdot(colour) {
     return colour ? el("span", { class: "cdot", style: `background:${COLOURS[colour] || "#64748B"}`, "aria-hidden": "true" }) : null;
@@ -92,28 +92,30 @@
     const now = new Date();
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const diff = Math.round((start - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
-    if (diff === 0) return "Today";
-    if (diff === 1) return "Yesterday";
-    if (diff < 7) return d.toLocaleDateString(undefined, { weekday: "long" });
-    return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    if (diff === 0) return t("Today");
+    if (diff === 1) return t("Yesterday");
+    if (diff < 7) return I.date(d, { weekday: "long" });
+    return I.date(d, { day: "numeric", month: "short" });
   }
-  function clock(d) { return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); }
+  function clock(d) { return I.time(d, { hour: "numeric", minute: "2-digit" }); }
   function fmtWhen(ts) { const d = new Date(ts * 1000); return `${dayLabel(d)} ${clock(d)}`; }
   function ago(ts) {
     const s = Math.max(0, Date.now() / 1000 - ts);
-    if (s < 10) return "just now";
-    if (s < 60) return `${Math.round(s)} s ago`;
-    if (s < 3600) return `${Math.round(s / 60)} min ago`;
+    if (s < 10) return t("just now");
+    if (s < 60) return t("{n} s ago", { n: fmtNum(Math.round(s)) });
+    if (s < 3600) return t("{n} min ago", { n: fmtNum(Math.round(s / 60)) });
     return fmtWhen(ts);
   }
   function duration(sec) {
     sec = Math.round(sec);
-    if (sec < 60) return `${sec} s`;
+    if (sec < 60) return t("{n} s", { n: fmtNum(sec) });
     const m = Math.floor(sec / 60), s = sec % 60;
-    return s ? `${m} min ${s} s` : `${m} min`;
+    return s ? t("{m} min {s} s", { m: fmtNum(m), s: fmtNum(s) }) : t("{m} min", { m: fmtNum(m) });
   }
   const snapUrl = (p) => (p ? `/snapshots/${p.split("/").map(encodeURIComponent).join("/")}` : "");
-  const camName = (id, fallback) => (state.cams[id] && state.cams[id].name) || fallback || id;
+  const camName = (id, fallback) => t((state.cams[id] && state.cams[id].name) || fallback || id);
+  const camOf = (ev) => camName(ev.camera, ev.camera_name);
+  const zoneOf = (ev) => (ev.zone ? t(ev.zone) : "");
   const hasClip = (ev) => ev.has_clip !== undefined ? ev.has_clip : !!(state.cams[ev.camera] && state.cams[ev.camera].is_file && ev.video_pos != null);
 
   function img(src, alt) {
@@ -146,7 +148,7 @@
     box.replaceChildren();
     for (const u of understood || []) {
       const c = el("span", { class: "chip" + (u.label === "not understood" ? " unknown" : "") },
-        el("b", { text: u.label }), u.value);
+        el("b", { text: t(u.label) }), I.server(u.value));
       box.append(c);
     }
     if (extra) box.append(extra);
@@ -155,7 +157,7 @@
   // ------------------------------------------------------------ event card + modal
   function eventCard(ev, opts = {}) {
     const title = evTitle(ev);
-    const where = [ev.camera_name || camName(ev.camera), ev.zone].filter(Boolean).join(" · ");
+    const where = [camOf(ev), zoneOf(ev)].filter(Boolean).join(" · ");
     const sev = sevOf(ev);
     const tags = tagList(ev);
     const thumb = el("div", { class: "thumb" },
@@ -178,16 +180,16 @@
       thumb.append(el("span", { class: "found", style: `left:${x1 * 100}%;top:${y1 * 100}%;width:${(x2 - x1) * 100}%;height:${(y2 - y1) * 100}%` }));
     }
     const card = el("button", { class: "card" + (sev ? ` sev-${sev}` : ""), type: "button", "data-ev": ev.id,
-      "aria-label": `${sev ? actLabel(ev) + ": " : ""}${title}${ev.plate ? ", plate " + ev.plate : ""}, ${where}, ${fmtWhen(ev.ts)}. Open the clip.` },
+      "aria-label": t("{what}, {where}, {when}. Open the clip.", { what: `${sev ? actLabel(ev) + ": " : ""}${title}${ev.plate ? ", " + t("plate {plate}", { plate: ev.plate }) : ""}`, where, when: fmtWhen(ev.ts) }) },
       thumb,
       el("div", { class: "card-body" },
         el("span", { class: "card-title" }, cdot(ev.colour), title),
         el("span", { class: "card-sub", text: where }),
         el("span", { class: "card-time", text: fmtWhen(ev.ts) }),
         ev.plate ? plateChip(ev) : null,
-        ev.found ? el("span", { class: "also", text: `Looks like a ${ev.found.word}, ${Math.round(ev.found.conf * 100)}% sure` }) : null,
+        ev.found ? el("span", { class: "also", text: t("Looks like a {word}, {pct}% sure", { word: ev.found.word, pct: Math.round(ev.found.conf * 100) }) }) : null,
         !ev.found && tags.length ? el("span", { class: "also" }, el("b", { text: "Also seen: " }), tags.slice(0, 3).join(", ")) : null,
-        ev.with && ev.with.length ? el("span", { class: "with", text: "With " + ev.with.map(evTitle).map((s) => s.toLowerCase()).join(", ") }) : null));
+        ev.with && ev.with.length ? el("span", { class: "with", text: t("With {things}", { things: ev.with.map(evTitle).map((s) => s.toLowerCase()).join(", ") }) }) : null));
     card.addEventListener("click", () => openEvent(ev));
     return card;
   }
@@ -208,7 +210,7 @@
     const title = evTitle(ev);
     $("#evTitle").textContent = title;
     if (hasClip(ev)) {
-      const v = el("video", { controls: true, muted: true, playsinline: true, preload: "auto", poster: snapUrl(ev.snapshot), "aria-label": `Clip of ${title}` });
+      const v = el("video", { controls: true, muted: true, playsinline: true, preload: "auto", poster: snapUrl(ev.snapshot), "aria-label": t("Clip of {title}", { title }) });
       v.muted = true;
       v.src = `/media/${encodeURIComponent(ev.camera)}`;
       const start = Math.max(0, (ev.video_pos || 0) - 1.5);
@@ -223,19 +225,19 @@
     const sev = sevOf(ev);
     const ah = $("#evAction");
     ah.replaceChildren();
-    if (sev) ah.append(el("div", { class: `action-head ${sev === "red" ? "red" : ""}` }, el("span", { class: `sev ${sev === "red" ? "red" : ""}`, "aria-hidden": "true" }), `${actLabel(ev)} flagged. Check the clip to judge it.`));
+    if (sev) ah.append(el("div", { class: `action-head ${sev === "red" ? "red" : ""}` }, el("span", { class: `sev ${sev === "red" ? "red" : ""}`, "aria-hidden": "true" }), t("{what} flagged. Check the clip to judge it.", { what: actLabel(ev) })));
     const facts = $("#evFacts");
     facts.replaceChildren();
     const add = (k, v) => { if (v) facts.append(el("dt", { text: k }), el("dd", { text: v })); };
-    add("Camera", ev.camera_name || camName(ev.camera));
-    add("Zone", ev.zone || "Outside the marked zones");
+    add("Camera", camOf(ev));
+    add("Zone", ev.zone ? zoneOf(ev) : "Outside the marked zones");
     add("When", fmtWhen(ev.ts));
-    add("Colour", ev.colour ? ev.colour[0].toUpperCase() + ev.colour.slice(1) : "");
-    add("Plate", ev.plate ? `${ev.plate}${ev.plate_conf ? ` (${Math.round(ev.plate_conf * 100)}% sure)` : ""}` : "");
+    add("Colour", ev.colour ? I.colour(ev.colour, ev.object) : "");
+    add("Plate", ev.plate ? (ev.plate_conf ? t("{plate} ({pct}% sure)", { plate: ev.plate, pct: Math.round(ev.plate_conf * 100) }) : ev.plate) : "");
     add("Also seen", tagList(ev).join(", "));
     add("On camera", ev.seen_seconds ? duration(ev.seen_seconds) : "");
     add("Sure", ev.conf ? `${Math.round(ev.conf * 100)}%` : "");
-    add("From", ev.source === "demo" ? "Sample history" : ev.source === "live" ? "Live camera" : ev.source === "upload" ? "Your video" : ev.source);
+    add(I.tc("fact", "From"), ev.source === "demo" ? "Sample history" : ev.source === "live" ? "Live camera" : ev.source === "upload" ? "Your video" : ev.source);
     if (ev.with && ev.with.length) add("Seen with", ev.with.map(evTitle).join(", "));
     const actions = $("#evActions");
     actions.replaceChildren();
@@ -297,7 +299,7 @@
     if (!TABS.includes(name)) name = "overview";
     const changed = state.tab !== name;
     state.tab = name;
-    $("#viewTitle").textContent = TAB_NAMES[name];
+    $("#viewTitle").textContent = t(TAB_NAMES[name]);
     document.body.dataset.view = name;
     closeDrawer();
     if (changed && push) window.scrollTo({ top: 0, behavior: "auto" });
@@ -367,7 +369,7 @@
     const pm = $("#pillModel");
     pm.className = "pill " + (s.model.loaded ? "ok" : "bad");
     $(".pill-text", pm).textContent = s.model.loaded ? (s.model.label || "Detection on").split(" (")[0] : "Detection off";
-    pm.title = s.model.loaded ? `Object detection is running with ${s.model.weights}` : (s.model.error || "The detection model did not load");
+    pm.title = s.model.loaded ? t("Object detection is running with {weights}", { weights: s.model.weights }) : (s.model.error || t("The detection model did not load"));
     const f = s.features || {};
     const pl = $("#pillPlates");
     const plOn = f.plates && f.plates.on;
@@ -384,11 +386,11 @@
 
     $("#phoneTitle").textContent = s.alerts.whatsapp ? "WhatsApp alerts are on" : "WhatsApp is not set up yet";
     $("#phoneText").innerHTML = s.alerts.whatsapp
-      ? "Each alert goes to your phone with the place and time." + (s.alerts.telegram ? " Telegram is set up as the backup." : "")
-      : "Alerts show here for now. To get them on your phone, put your number and free CallMeBot key in the <code>.env</code> file, then start WiseWatch again.";
+      ? t("Each alert goes to your phone with the place and time.") + (s.alerts.telegram ? " " + t("Telegram is set up as the backup.") : "")
+      : t("Alerts show here for now. To get them on your phone, put your number and free CallMeBot key in the <code>.env</code> file, then start WiseWatch again.");
     const demoN = (s.demo && s.demo.events) || 0;
     $("#dataText").textContent = demoN
-      ? `${fmtNum(demoN)} sightings of sample history from the last 7 days, built from the two sample videos so every feature has data from the start. Live camera sightings are kept apart from it.`
+      ? t("{n} sightings of sample history from the last 7 days, built from the two sample videos so every feature has data from the start. Live camera sightings are kept apart from it.", { n: fmtNum(demoN) })
       : "No sample history right now. Only real camera sightings are shown.";
     $("#demoClear").disabled = !demoN;
     renderCamInfo();
@@ -419,10 +421,10 @@
     bars.replaceChildren(...rows.map((r, i) => el("i", {
       class: i === rows.length - 1 ? "now" : null,
       style: `height:${Math.max(3, (r.n / max) * 100)}%`,
-      title: `${clock(new Date(r.t * 1000))}: ${fmtNum(r.n)} sightings`,
+      title: t("{time}: {n} sightings", { time: clock(new Date(r.t * 1000)), n: fmtNum(r.n) }),
     })));
     const peak = rows.reduce((a, b) => (b.n > a.n ? b : a), rows[0]);
-    bars.setAttribute("aria-label", `Sightings per hour over the last 24 hours${peak.n ? `, busiest at ${clock(new Date(peak.t * 1000))}` : ""}`);
+    bars.setAttribute("aria-label", t("Sightings per hour over the last 24 hours") + (peak.n ? t(", busiest at {time}", { time: clock(new Date(peak.t * 1000)) }) : ""));
     const axis = $("#tlAxis");
     axis.replaceChildren(...[0, 6, 12, 18, 23].map((i) => el("span", { text: i === 23 ? "Now" : clock(new Date(rows[i].t * 1000)) })));
   }
@@ -438,8 +440,8 @@
       for (const ev of [...r.events].reverse()) {
         const x = Math.min(99, Math.max(1, ((ev.ts - start) / span) * 100));
         const m = el("button", { class: "tl-mark" + (sevOf(ev) === "red" ? " red" : "") + (end - ev.ts < 600 ? " fresh" : ""), type: "button",
-          style: `left:${x}%`, title: `${actLabel(ev)} · ${ev.camera_name || camName(ev.camera)} · ${clock(new Date(ev.ts * 1000))}`,
-          "aria-label": `${actLabel(ev)} on ${ev.camera_name || camName(ev.camera)} at ${clock(new Date(ev.ts * 1000))}. Open it.` });
+          style: `left:${x}%`, title: `${actLabel(ev)} · ${camOf(ev)} · ${clock(new Date(ev.ts * 1000))}`,
+          "aria-label": t("{what} on {camera} at {time}. Open it.", { what: actLabel(ev), camera: camOf(ev), time: clock(new Date(ev.ts * 1000)) }) });
         m.addEventListener("click", () => openEvent(ev));
         box.append(m);
       }
@@ -454,7 +456,7 @@
         img(snapUrl(ev.snapshot), actLabel(ev)),
         el("span", { class: "row-main" },
           el("span", { class: "row-title", text: actLabel(ev) }),
-          el("span", { class: "row-sub", text: `${ev.camera_name || camName(ev.camera)}${ev.zone ? " · " + ev.zone : ""} · ${fmtWhen(ev.ts)}` }))));
+          el("span", { class: "row-sub", text: `${camOf(ev)}${ev.zone ? " · " + zoneOf(ev) : ""} · ${fmtWhen(ev.ts)}` }))));
   }
   function renderUnusualFeed(evs) {
     const list = $("#unusualFeed");
@@ -469,8 +471,8 @@
     const box = $("#cams");
     box.replaceChildren();
     for (const c of Object.values(state.cams)) {
-      const tile = el("button", { class: "cam", type: "button", "aria-label": `Open ${c.name} large`, "data-cam": c.id });
-      const im = el("img", { alt: `${c.name}, live view with detections`, src: `/api/cameras/${encodeURIComponent(c.id)}/stream` });
+      const tile = el("button", { class: "cam", type: "button", "aria-label": t("Open {name} large", { name: t(c.name) }), "data-cam": c.id });
+      const im = el("img", { alt: t("{name}, live view with detections", { name: t(c.name) }), src: `/api/cameras/${encodeURIComponent(c.id)}/stream` });
       const off = el("div", { class: "cam-off", hidden: true });
       im.addEventListener("error", () => {
         off.textContent = c.error || "No picture from this camera yet. Check the camera source in config.yaml.";
@@ -480,7 +482,7 @@
       im.addEventListener("load", () => { off.hidden = true; });
       tile.append(im, off, el("span", { class: "cam-scan", "aria-hidden": "true" }),
         el("div", { class: "cam-top" },
-          el("span", { class: "cam-name" }, el("span", { class: "dot " + (c.status === "running" ? "ok" : ""), "aria-hidden": "true" }), c.name),
+          el("span", { class: "cam-name" }, el("span", { class: "dot " + (c.status === "running" ? "ok" : ""), "aria-hidden": "true" }), t(c.name)),
           el("span", { class: "cam-live" }, el("span", { class: "rec", "aria-hidden": "true" }), "REC")),
         el("div", { class: "cam-bar" },
           el("span", { class: "cam-meta", text: camMeta(c) }),
@@ -501,12 +503,12 @@
     setTimeout(() => { flag.remove(); tile.classList.remove("alarm"); }, 8000);
   }
   setInterval(() => {
-    const t = new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    document.querySelectorAll(".cam-clock").forEach((n) => { n.textContent = t; });
+    const now = I.time(new Date(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    document.querySelectorAll(".cam-clock").forEach((n) => { n.textContent = now; });
   }, 1000);
   function camMeta(c) {
-    if (c.status !== "running") return c.error ? "Problem" : c.status === "off" ? "Off" : c.status;
-    return `${c.active_tracks || 0} in view`;
+    if (c.status !== "running") return t(c.error ? "Problem" : c.status === "off" ? "Off" : c.status);
+    return t("{n} in view", { n: fmtNum(c.active_tracks || 0) });
   }
   function renderCamInfo() {
     if (!$("#cams").children.length && Object.keys(state.cams).length) renderCams();
@@ -520,18 +522,18 @@
   }
   function openCam(id) {
     const c = state.cams[id];
-    $("#camTitle").textContent = c.name;
+    $("#camTitle").textContent = t(c.name);
     $("#camBig").src = `/api/cameras/${encodeURIComponent(id)}/stream?big=${Date.now()}`;
-    $("#camBig").alt = `${c.name}, live view`;
+    $("#camBig").alt = t("{name}, live view", { name: t(c.name) });
     const f = $("#camFacts");
     f.replaceChildren();
     const add = (k, v) => f.append(el("dt", { text: k }), el("dd", { text: v }));
-    add("Status", c.status === "running" ? "Running" : c.status);
-    add("Zones", (c.zones || []).join(", ") || "None");
-    add("Checks", `${c.fps || "-"} frames a second`);
-    add("Speed", c.ms_per_frame ? `${Math.round(c.ms_per_frame)} ms a frame` : "-");
-    add("Sightings", fmtNum(c.events));
-    if (c.error) add("Problem", c.error);
+    add(t("Status"), c.status === "running" ? t("Running") : t(c.status));
+    add(t("Zones"), (c.zones || []).map((z) => t(z)).join(", ") || t("None"));
+    add(t("Checks"), t("{n} frames a second", { n: c.fps || "-" }));
+    add(t("Speed"), c.ms_per_frame ? t("{n} ms a frame", { n: fmtNum(Math.round(c.ms_per_frame)) }) : "-");
+    add(t("Sightings"), fmtNum(c.events));
+    if (c.error) add(t("Problem"), c.error);
     $("#camModal").showModal();
   }
 
@@ -543,7 +545,7 @@
         img(snapUrl(ev.snapshot), title),
         el("span", { class: "row-main" },
           el("span", { class: "row-title" }, title),
-          el("span", { class: "row-sub", "data-ts": ev.ts, text: `${camName(ev.camera, ev.camera_name)}${ev.zone ? " · " + ev.zone : ""} · ${ago(ev.ts)}` }))));
+          el("span", { class: "row-sub", "data-ts": ev.ts, text: `${camName(ev.camera, ev.camera_name)}${ev.zone ? " · " + zoneOf(ev) : ""} · ${ago(ev.ts)}` }))));
     return li;
   }
   function addFeed(ev, animate = true) {
@@ -607,12 +609,14 @@
     list.prepend(unusualItem(ev, true));
     while (list.children.length > 12) list.lastElementChild.remove();
     if (state.tab !== "unusual") { state.unseenUnusual++; updateBadge(); } else loadUnusual();
-    toast(`${actLabel(ev)} on ${ev.camera_name || camName(ev.camera)}`, `${ev.zone ? ev.zone + " · " : ""}${clock(new Date(ev.ts * 1000))}. Tap to see it.`,
+    const head = t("{what} on {camera}", { what: actLabel(ev), camera: camOf(ev) });
+    toast(head, t("{when}. Tap to see it.", { when: `${ev.zone ? zoneOf(ev) + " · " : ""}${clock(new Date(ev.ts * 1000))}` }),
       { snapshot: ev.snapshot, onclick: () => openEvent(ev), sev: sev === "red" ? "red" : "amber", ms: 9000 });
+    A.notify(`${head}${ev.zone ? ", " + zoneOf(ev) : ""}`, { sev: sev === "red" ? "red" : "amber", urgent: sev === "red", quiet: true });
     loadOverview();
   }
   function onPlate(p) {
-    toast(`Plate read: ${p.plate}`, `${camName(p.camera, p.camera_name)} · ${Math.round((p.conf || 0) * 100)}% sure`, { ms: 5000 });
+    toast(t("Plate read: {plate}", { plate: p.plate }), `${camName(p.camera, p.camera_name)} · ${t("{pct}% sure", { pct: Math.round((p.conf || 0) * 100) })}`, { ms: 5000 });
     (p.event_ids || []).forEach((id) => {
       document.querySelectorAll(`.card[data-ev="${id}"] .card-body`).forEach((b) => {
         if (!$(".plate", b)) b.append(plateChip({ plate: p.plate, plate_conf: p.conf }));
@@ -627,15 +631,7 @@
   }
 
   // ------------------------------------------------------------ search
-  const EXAMPLES = [
-    "person in red near the walkway",
-    "man with a dog",
-    "person with a backpack",
-    "white car in the parking",
-    "bike at the main gate",
-    "people at the main gate last night",
-    "person in black on the lawn between 1 pm and 3 pm",
-  ];
+  const EXAMPLES = I.examples("search");
   function renderExamples(box, list, onpick) {
     for (const q of list) box.append(el("button", { class: "ex", type: "button", onclick: () => onpick(q) }, q));
   }
@@ -664,13 +660,13 @@
       }
       const r = await api(`/api/search?q=${encodeURIComponent(q)}&limit=60`);
       chips("#qChips", r.understood);
-      $("#resTitle").textContent = `Results for “${q}”`;
-      $("#resCount").textContent = r.count ? `${fmtNum(r.count)} ${r.count === 1 ? "match" : "matches"}` : "";
+      $("#resTitle").textContent = t("Results for “{q}”", { q });
+      $("#resCount").textContent = r.count ? N("{n} match", "{n} matches", r.count) : "";
       hint.hidden = !r.hint || !!r.look_closer;
-      hint.textContent = r.hint || "";
+      hint.textContent = I.server(r.hint || "");
       if (r.look_closer) {
-        $("#closerText").textContent = `Nothing tracked is marked “${r.look_closer}” yet. Look closer checks the recent saved pictures for it with the wider object list. It takes a few seconds and is less sure than the main search.`;
-        $("#closerBtn").textContent = `Look closer for “${r.look_closer}”`;
+        $("#closerText").textContent = t("Nothing tracked is marked “{word}” yet. Look closer checks the recent saved pictures for it with the wider object list. It takes a few seconds and is less sure than the main search.", { word: r.look_closer });
+        $("#closerBtn").textContent = t("Look closer for “{word}”", { word: r.look_closer });
         $("#closerBtn").dataset.word = r.look_closer;
         $("#closerBtn").dataset.q = q;
         $("#closer").hidden = false;
@@ -694,9 +690,9 @@
     grid.replaceChildren(...Array.from({ length: 4 }, () => el("div", { class: "skeleton" })));
     try {
       const r = await api("/api/look-closer", { method: "POST", body: { word, q, seconds: 12 } });
-      $("#resCount").textContent = `${fmtNum(r.results.length)} found in ${fmtNum(r.scanned || r.pictures)} pictures`;
+      $("#resCount").textContent = t("{n} found in {total} pictures", { n: fmtNum(r.results.length), total: fmtNum(r.scanned || r.pictures) });
       grid.replaceChildren(...r.results.map((e) => eventCard(e)));
-      if (!r.results.length) grid.append(el("p", { class: "empty", text: `No ${word} found in the recent pictures that fit the place and time.` }));
+      if (!r.results.length) grid.append(el("p", { class: "empty", text: t("No {word} found in the recent pictures that fit the place and time.", { word }) }));
       $("#closer").hidden = true;
     } catch (e) {
       grid.replaceChildren(el("p", { class: "empty", text: e.message }));
@@ -719,11 +715,11 @@
         b.addEventListener("click", () => { state.unFilter = key; loadUnusual(); });
         return b;
       };
-      box.replaceChildren(mk(null, "All, last 7 days", total), ...UN_ORDER.map((k) => mk(k, ACT[k], r.counts[k] || 0)));
+      box.replaceChildren(mk(null, t("All, last 7 days"), total), ...UN_ORDER.map((k) => mk(k, I.tc("action", ACT[k]), r.counts[k] || 0)));
       const evs = state.unFilter ? r.events.filter((e) => e.action === state.unFilter) : r.events;
       grid.replaceChildren(...evs.map((e) => eventCard(e, { tag: e.source === "live" ? "Live" : null })));
       if (!evs.length) grid.append(el("p", { class: "empty", text: state.unFilter
-        ? `No ${ACT[state.unFilter].toLowerCase()} flagged in the last 7 days.`
+        ? t("No {what} flagged in the last 7 days.", { what: I.tc("action", ACT[state.unFilter]).toLowerCase() })
         : "Nothing unusual flagged in the last 7 days. Upload a video of someone running or leaving a bag to see it work." }));
     } catch (e) {
       grid.replaceChildren(el("p", { class: "empty", text: e.message }));
@@ -751,7 +747,7 @@
     fd.append("file", file);
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/videos");
-    xhr.upload.onprogress = (e) => { if (e.lengthComputable) { bar.style.width = `${(e.loaded / e.total) * 40}%`; sub.textContent = `Sending ${Math.round((e.loaded / e.total) * 100)}%`; } };
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) { bar.style.width = `${(e.loaded / e.total) * 40}%`; sub.textContent = t("Sending {pct}%", { pct: Math.round((e.loaded / e.total) * 100) }); } };
     xhr.onload = () => {
       let data = null; try { data = JSON.parse(xhr.responseText); } catch (e) { /* not json */ }
       if (xhr.status >= 400) {
@@ -760,7 +756,7 @@
         err.hidden = false;
         return;
       }
-      toast("Video added", `${file.name} is being read now. Its sightings show up as it goes.`, { ms: 5000 });
+      toast(t("Video added"), t("{name} is being read now. Its sightings show up as it goes.", { name: file.name }), { ms: 5000 });
       loadVideos();
     };
     xhr.onerror = () => { row.remove(); err.textContent = "WiseWatch is not answering. Is the start window still open?"; err.hidden = false; };
@@ -772,7 +768,7 @@
     const list = $("#videoList");
     try {
       const vids = await api("/api/videos");
-      $("#videoCount").textContent = vids.length ? `${vids.length} added` : "";
+      $("#videoCount").textContent = vids.length ? t("{n} added", { n: fmtNum(vids.length) }) : "";
       list.replaceChildren(...vids.slice().reverse().map(videoRow));
       if (!vids.length) list.append(el("li", { class: "empty", text: "No videos added yet." }));
       if (vids.some((v) => v.state === "reading") && state.tab === "videos") videoTimer = setTimeout(loadVideos, 1500);
@@ -783,9 +779,9 @@
   function videoRow(v) {
     const reading = v.state === "reading";
     const pct = Math.round((v.progress || 0) * 100);
-    const del = el("button", { class: "icon-btn", type: "button", "aria-label": `Delete ${v.name} and its sightings` }, trashIcon());
+    const del = el("button", { class: "icon-btn", type: "button", "aria-label": t("Delete {name} and its sightings", { name: v.name }) }, trashIcon());
     del.addEventListener("click", async () => {
-      try { await api(`/api/videos/${encodeURIComponent(v.id)}`, { method: "DELETE" }); toast("Video deleted", `${v.name} and its sightings are gone.`, { ms: 3500 }); loadVideos(); loadStatus(); }
+      try { await api(`/api/videos/${encodeURIComponent(v.id)}`, { method: "DELETE" }); toast(t("Video deleted"), t("{name} and its sightings are gone.", { name: v.name }), { ms: 3500 }); loadVideos(); loadStatus(); }
       catch (e) { toast("Could not delete the video", e.message, { error: true }); }
     });
     const show = el("button", { class: "btn btn-sm", type: "button", disabled: !v.events }, "Show sightings");
@@ -793,11 +789,11 @@
       showTab("search");
       $("#q").value = "";
       const grid = $("#results");
-      $("#resTitle").textContent = `Sightings in ${v.name}`;
+      $("#resTitle").textContent = t("Sightings in {name}", { name: v.name });
       $("#resHint").hidden = true; $("#closer").hidden = true;
       try {
         const evs = await api(`/api/events?camera=${encodeURIComponent(v.id)}&limit=200`);
-        $("#resCount").textContent = `${fmtNum(evs.length)} shown`;
+        $("#resCount").textContent = t("{n} shown", { n: fmtNum(evs.length) });
         grid.replaceChildren(...evs.map((e) => eventCard(e)));
       } catch (e) { grid.replaceChildren(el("p", { class: "empty", text: e.message })); }
     });
@@ -805,13 +801,13 @@
       el("div", { class: "row-main" },
         el("span", { class: "row-title", text: v.name }),
         el("span", { class: "row-sub", text: v.state === "error" ? (v.error || "This video could not be read.")
-          : reading ? `Reading ${pct}% · ${fmtNum(v.events)} sightings so far` : `${fmtNum(v.events)} sightings · ready to search` }),
+          : reading ? t("Reading {pct}% · {n} sightings so far", { pct, n: fmtNum(v.events) }) : t("{n} sightings · ready to search", { n: fmtNum(v.events) }) }),
         reading ? el("div", { class: "progress" }, el("i", { style: `width:${40 + pct * 0.6}%` })) : null),
       el("div", { class: "row-actions" }, show, del));
   }
 
   // ------------------------------------------------------------ live watch
-  const WATCH_IDEAS = ["red bike at the main gate", "person at the main gate after 11 pm", "bag left behind", "person running", "car in the parking"];
+  const WATCH_IDEAS = I.examples("watch");
   renderExamples($("#wExamples"), WATCH_IDEAS, (q) => { $("#w").value = q; previewWatch(q); $("#w").focus(); });
 
   const previewWatch = debounce(async (text) => {
@@ -821,7 +817,7 @@
     try {
       const r = await api("/api/watches/preview", { method: "POST", body: { text } });
       const n = r.count;
-      chips("#wChips", r.understood, el("span", { class: "chip count", text: n ? `Would have pinged for ${fmtNum(n)} ${n === 1 ? "sighting" : "sightings"} in the last ${r.days || 7} days` : `No matches in the last ${r.days || 7} days yet` }));
+      chips("#wChips", r.understood, el("span", { class: "chip count", text: n ? N("Would have pinged for {n} sighting in the last {days} days", "Would have pinged for {n} sightings in the last {days} days", n, { days: r.days || 7 }) : t("No matches in the last {days} days yet", { days: r.days || 7 }) }));
     } catch (e) { /* ignore */ }
   }, 300);
   $("#w").addEventListener("input", (e) => previewWatch(e.target.value));
@@ -836,7 +832,7 @@
       input.value = "";
       $("#wChips").replaceChildren();
       err.hidden = true;
-      toast("Watch started", `WiseWatch is now watching for “${text}”.`, { ms: 4000 });
+      toast(t("Watch started"), t("WiseWatch is now watching for “{text}”.", { text }), { ms: 4000 });
       loadWatches();
       loadStatus();
     } catch (ex) {
@@ -848,17 +844,17 @@
     const list = $("#watchList");
     try {
       const ws_ = await api("/api/watches");
-      $("#watchCount").textContent = ws_.length ? `${ws_.length} set` : "";
+      $("#watchCount").textContent = ws_.length ? t("{n} set", { n: fmtNum(ws_.length) }) : "";
       list.replaceChildren();
       if (!ws_.length) { list.append(el("li", { class: "empty", text: "No watches yet. Type one above." })); return; }
       for (const w of ws_) {
         const sw = el("label", { class: "switch", title: w.active ? "Pause this watch" : "Turn this watch on" },
-          el("input", { type: "checkbox", checked: !!w.active, "aria-label": `Watch for ${w.text} is on` }), el("span"));
+          el("input", { type: "checkbox", checked: !!w.active, "aria-label": t("Watch for {text} is on", { text: w.text }) }), el("span"));
         $("input", sw).addEventListener("change", async (ev) => {
           try { await api(`/api/watches/${w.id}`, { method: "PATCH", body: { active: ev.target.checked } }); }
           catch (ex) { ev.target.checked = !ev.target.checked; toast("Could not change the watch", ex.message, { error: true }); }
         });
-        const del = el("button", { class: "icon-btn", type: "button", "aria-label": `Delete the watch for ${w.text}` }, trashIcon());
+        const del = el("button", { class: "icon-btn", type: "button", "aria-label": t("Delete the watch for {text}", { text: w.text }) }, trashIcon());
         del.addEventListener("click", async () => {
           try { await api(`/api/watches/${w.id}`, { method: "DELETE" }); loadWatches(); }
           catch (ex) { toast("Could not delete the watch", ex.message, { error: true }); }
@@ -869,7 +865,7 @@
           el("div", { class: "row-main" },
             el("span", { class: "row-title", text: `“${w.text}”` }),
             c,
-            el("span", { class: "row-sub", text: w.alerts ? `${w.alerts} ${w.alerts === 1 ? "alert" : "alerts"}, last ${fmtWhen(w.last_fired)}` : "No alerts yet" })),
+            el("span", { class: "row-sub", text: w.alerts ? N("{n} alert, last {when}", "{n} alerts, last {when}", w.alerts, { when: fmtWhen(w.last_fired) }) : t("No alerts yet") })),
           el("div", { class: "row-actions" }, sw, del)));
       }
     } catch (e) {
@@ -893,13 +889,14 @@
     const [cls, text] = map[a.status] || ["here", a.status];
     return el("span", { class: `status ${cls}`, title: a.detail || "", "data-alert": a.id, text });
   }
+  const atZone = (ev) => (ev.zone ? t("{what} at the {zone}", { what: evTitle(ev), zone: zoneOf(ev) }) : evTitle(ev));
   function alertRow(a) {
     const ev = a.event;
     const li = el("li", { class: "row-item" + (ev ? " click" : ""), "data-alert-row": a.id },
       el("div", { class: "row-thumb" }, ev ? img(snapUrl(ev.snapshot), evTitle(ev)) : null),
       el("div", { class: "row-main" },
-        el("span", { class: "row-title", text: ev ? `${evTitle(ev)}${ev.zone ? " at the " + ev.zone : ""}` : (a.message || "Alert").split("\n")[0] }),
-        el("span", { class: "row-sub", text: `${ev ? camName(ev.camera, ev.camera_name) + " · " : ""}${fmtWhen(a.ts)} · watch “${a.watch_text || ""}”` }),
+        el("span", { class: "row-title", text: ev ? atZone(ev) : (a.message || "Alert").split("\n")[0] }),
+        el("span", { class: "row-sub", text: `${ev ? camName(ev.camera, ev.camera_name) + " · " : ""}${fmtWhen(a.ts)} · ${t("watch “{text}”", { text: a.watch_text || "" })}` }),
         statusBadge(a),
         a.status === "failed" && a.detail ? el("span", { class: "row-sub", text: a.detail }) : null));
     if (ev) { li.tabIndex = 0; li.setAttribute("role", "button"); li.addEventListener("click", () => openEvent(ev)); li.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openEvent(ev); } }); }
@@ -909,7 +906,7 @@
     const list = $("#alertList");
     try {
       const rows = await api("/api/alerts?limit=30");
-      $("#alertCount").textContent = rows.length ? `${rows.length} recent` : "";
+      $("#alertCount").textContent = rows.length ? t("{n} recent", { n: fmtNum(rows.length) }) : "";
       list.replaceChildren(...rows.map(alertRow));
       if (!rows.length) list.append(el("li", { class: "empty", text: "Alerts show up here the moment a watch matches." }));
     } catch (e) {
@@ -922,9 +919,10 @@
     const empty = $(".empty", list); if (empty) empty.remove();
     list.prepend(alertRow(a));
     if (state.tab !== "watch") { state.unseenAlerts++; updateBadge(); }
-    toast(`Alert: ${evTitle(ev)}${ev.zone ? " at the " + ev.zone : ""}`,
-      `${camName(ev.camera, ev.camera_name)} · watch “${a.watch_text}”`,
+    const head = t("Alert: {what}", { what: atZone(ev) });
+    toast(head, `${camName(ev.camera, ev.camera_name)} · ${t("watch “{text}”", { text: a.watch_text })}`,
       { snapshot: ev.snapshot, onclick: () => openEvent(ev), ms: 9000 });
+    A.notify(`${head}, ${camName(ev.camera, ev.camera_name)}`, { sev: "red", urgent: true, quiet: true });
     loadOverview();
   }
   function onAlertStatus(s) {
@@ -955,9 +953,9 @@
   }
   function renderReport(r) {
     const end = new Date(r.end_ts * 1000);
-    $("#repLead").textContent = `${fmtNum(r.total)} sightings between ${fmtWhen(r.start_ts)} and ${fmtWhen(r.end_ts)}${r.history_days >= 2 ? `, compared with the ${r.history_days} days before.` : "."}`;
+    $("#repLead").textContent = t("{n} sightings between {from} and {to}", { n: fmtNum(r.total), from: fmtWhen(r.start_ts), to: fmtWhen(r.end_ts) }) + (r.history_days >= 2 ? t(", compared with the {days} days before.", { days: r.history_days }) : ".");
     $("#repTotal").textContent = fmtNum(r.total);
-    $("#repBusy").textContent = r.busiest && r.busiest[0] ? r.busiest[0].label : "-";
+    $("#repBusy").textContent = r.busiest && r.busiest[0] ? I.server(r.busiest[0].label) : "-";
     $("#repFlags").textContent = (r.flags || []).length;
 
     // chart
@@ -969,19 +967,19 @@
     const lateHours = new Set((r.flags || []).filter((f) => f.kind === "late").map((f) => Math.floor(f.ts / 3600)));
     const max = Math.max(1, ...tl.map((t) => Math.max(t.total, t.normal || 0)));
     const tip = el("div", { class: "tip", hidden: true });
-    tl.forEach((t, i) => {
-      const hot = busyHours.has(Math.floor(t.hour_ts / 3600));
-      const late = lateHours.has(Math.floor(t.hour_ts / 3600));
+    tl.forEach((row, i) => {
+      const hot = busyHours.has(Math.floor(row.hour_ts / 3600));
+      const late = lateHours.has(Math.floor(row.hour_ts / 3600));
       const b = el("div", { class: "bar" + (hot ? " hot" : "") + (late ? " late" : ""), tabindex: "0",
-        "aria-label": `${t.label}: ${t.total} sightings${t.normal != null ? `, about ${Math.round(t.normal)} is normal` : ""}` },
-        el("i", { style: `height:${(t.total / max) * 100}%` }),
-        t.normal != null ? el("span", { class: "norm", style: `bottom:${(t.normal / max) * 100}%` }) : null,
-        i % 3 === 0 ? el("small", { text: t.label }) : null);
+        "aria-label": `${row.label}: ${t("{n} sightings", { n: fmtNum(row.total) })}${row.normal != null ? t(", about {n} is normal", { n: fmtNum(Math.round(row.normal)) }) : ""}` },
+        el("i", { style: `height:${(row.total / max) * 100}%` }),
+        row.normal != null ? el("span", { class: "norm", style: `bottom:${(row.normal / max) * 100}%` }) : null,
+        i % 3 === 0 ? el("small", { text: row.label }) : null);
       const show = () => {
-        tip.textContent = `${t.label}: ${fmtNum(t.total)} sightings${t.normal != null ? `, normal about ${Math.round(t.normal)}` : ""}`;
+        tip.textContent = `${row.label}: ${t("{n} sightings", { n: fmtNum(row.total) })}${row.normal != null ? t(", normal about {n}", { n: fmtNum(Math.round(row.normal)) }) : ""}`;
         tip.hidden = false;
         tip.style.left = `${b.offsetLeft + b.offsetWidth / 2}px`;
-        tip.style.top = `${b.offsetTop + b.offsetHeight * (1 - Math.max(t.total, t.normal || 0) / max)}px`;
+        tip.style.top = `${b.offsetTop + b.offsetHeight * (1 - Math.max(row.total, row.normal || 0) / max)}px`;
       };
       b.addEventListener("mouseenter", show); b.addEventListener("focus", show);
       b.addEventListener("mouseleave", () => { tip.hidden = true; }); b.addEventListener("blur", () => { tip.hidden = true; });
@@ -997,8 +995,8 @@
       const li = el("li", { class: `row-item sev-${f.severity}${f.event_id ? " click" : ""}` },
         el("div", { class: "row-thumb" }, f.snapshot ? img(snapUrl(f.snapshot), f.title) : flagIcon(f.kind)),
         el("div", { class: "row-main" },
-          el("span", { class: "row-title", text: f.title }),
-          el("span", { class: "row-sub", text: f.detail })));
+          el("span", { class: "row-title", text: I.server(f.title) }),
+          el("span", { class: "row-sub", text: I.server(f.detail) })));
       if (f.event_id) {
         li.tabIndex = 0; li.setAttribute("role", "button");
         const open = async () => { try { const ev = await api(`/api/events/${f.event_id}`); openEvent(ev); } catch (e) { toast("Could not open it", e.message, { error: true }); } };
@@ -1012,8 +1010,8 @@
     const bl = $("#busyList");
     bl.replaceChildren(...(r.busiest || []).map((b) => el("li", {},
       el("div", { class: "row-main" },
-        el("span", { class: "row-title", text: b.label }),
-        el("span", { class: "row-sub", text: `Mostly ${b.camera}` })),
+        el("span", { class: "row-title", text: I.server(b.label) }),
+        el("span", { class: "row-sub", text: I.server(`Mostly ${b.camera}`) })),
       el("strong", { text: fmtNum(b.total) }))));
     if (!(r.busiest || []).length) bl.append(el("li", { class: "empty", text: "No sightings yet." }));
 
@@ -1024,7 +1022,7 @@
     const omax = Math.max(1, ...objs.map((o) => o[1]));
     for (const [o, n] of objs) {
       mix.append(el("div", { class: "mix-row" },
-        el("span", { text: PLURAL[o] || (objName(o).toLowerCase() + "s") }),
+        el("span", { text: t(PLURAL[o] || ((NAMES[o] || o).toLowerCase() + "s")) }),
         el("div", { class: "mix-bar" }, el("i", { style: `width:${(n / omax) * 100}%` })),
         el("span", { text: fmtNum(n) })));
     }
@@ -1046,7 +1044,7 @@
       img(snapUrl(p.snapshot), evTitle(ev)),
       el("span", { class: "row-main" },
         el("span", { class: "row-title" }, cdot(p.colour), " ", evTitle(ev)),
-        el("span", { class: "row-sub", text: `${p.camera_name} · ${fmtWhen(p.first_ts)}` })));
+        el("span", { class: "row-sub", text: `${t(p.camera_name)} · ${fmtWhen(p.first_ts)}` })));
     b.addEventListener("click", () => loadFollow(p.event_id));
     return b;
   }
@@ -1075,15 +1073,15 @@
       const head = el("div", { class: "path-head" },
         el("span", { class: "path-title" }, cdot(ev.colour), evTitle(ev)),
         el("span", { class: "muted", text: r.cameras_visited > 1
-          ? `Seen on ${r.cameras_visited} cameras over ${duration(span)}, starting ${fmtWhen(r.path[0].first_ts)}.`
-          : `Seen on ${camName(ev.camera)} only. No matching person on a neighbouring camera within the walking time.` }));
+          ? t("Seen on {n} cameras over {span}, starting {when}.", { n: fmtNum(r.cameras_visited), span: duration(span), when: fmtWhen(r.path[0].first_ts) })
+          : t("Seen on {camera} only. No matching person on a neighbouring camera within the walking time.", { camera: camName(ev.camera) }) }));
       const path = el("div", { class: "path" });
       r.path.forEach((p, i) => {
         if (i > 0) {
           const prev = r.path[i - 1];
           const gap = p.first_ts - prev.last_ts;
           path.append(el("div", { class: "gap", "aria-hidden": "true" },
-            el("span", { text: gap > 0 ? `${duration(gap)} later` : "same moment" }),
+            el("span", { text: gap > 0 ? t("{span} later", { span: duration(gap) }) : t("same moment") }),
             arrow()));
         }
         const pev = { id: p.first_event, object: p.object, colour: p.colour, camera: p.camera, camera_name: p.camera_name, zone: p.zone, ts: p.first_ts, snapshot: p.snapshot, source: p.source };
@@ -1098,7 +1096,7 @@
             el("span", { text: p.picked ? "Picked" : "Match" }),
             el("div", { class: "mix-bar" }, el("i", { style: `width:${Math.round((p.match || 0) * 100)}%` })),
             el("span", { text: `${Math.round((p.match || 0) * 100)}%` })),
-          el("span", { class: "row-sub", text: `On camera ${duration(p.seconds || 0)}` })));
+          el("span", { class: "row-sub", text: t("On camera {span}", { span: duration(p.seconds || 0) }) })));
       });
       box.replaceChildren(head, path);
     } catch (e) {
@@ -1195,11 +1193,11 @@
   }
   function tickClock() {
     const d = new Date();
-    $("#clock").textContent = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    $("#clock").textContent = I.time(d, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     const h = d.getHours();
     const part = h < 5 ? "Late night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 21 ? "Good evening" : "Late evening";
     const g = $("#greeting"), cams = Object.keys(state.cams).length;
-    const text = `${part} · ${cams ? `${cams} ${cams === 1 ? "camera" : "cameras"} live` : "live on this computer"}`;
+    const text = `${t(part)} · ${cams ? N("{n} camera live", "{n} cameras live", cams) : t("live on this computer")}`;
     if (g.textContent !== text) g.textContent = text;
   }
   tickClock(); setInterval(tickClock, 1000);
@@ -1264,17 +1262,17 @@
   const VIEW_HINT = { overview: "Cameras and today", search: "Find anything", unusual: "Falls, running, bags", watch: "Rules that ping you", report: "Last 24 hours", follow: "One person's path", videos: "Upload and search", timeline: "R1: all recordings, zones", ask: "R2: CLIP search, metrics" };
   let palItems = [], palSel = 0;
   function palChoices(q) {
-    const t = q.trim(), lo = t.toLowerCase();
+    const tx = q.trim(), lo = tx.toLowerCase();
     const out = [];
-    if (t) {
-      out.push({ group: "Do", icon: "search", label: `Search footage for “${t}”`, hint: "Enter", run: () => { showTab("search"); $("#q").value = t; runSearch(t); } });
-      out.push({ group: "Do", icon: "watch", label: `Start a watch for “${t}”`, hint: "Live Watch", run: () => { showTab("watch"); $("#w").value = t; previewWatch(t); $("#w").focus(); } });
+    if (tx) {
+      out.push({ group: "Do", icon: "search", label: t("Search footage for “{q}”", { q: tx }), hint: "Enter", run: () => { showTab("search"); $("#q").value = tx; runSearch(tx); } });
+      out.push({ group: "Do", icon: "watch", label: t("Start a watch for “{q}”", { q: tx }), hint: t("Live Watch"), run: () => { showTab("watch"); $("#w").value = tx; previewWatch(tx); $("#w").focus(); } });
     }
-    const views = TABS.map((v, i) => ({ group: "Go to", icon: v, label: TAB_NAMES[v], hint: VIEW_HINT[v], key: String(i + 1), run: () => showTab(v) }));
-    const cams = Object.values(state.cams).map((c) => ({ group: "Cameras", icon: "camera", label: `Open ${c.name}`, hint: c.is_file ? "Sample video" : "Live", run: () => openCam(c.id) }));
+    const views = TABS.map((v, i) => ({ group: "Go to", icon: v, label: t(TAB_NAMES[v]), hint: t(VIEW_HINT[v]), key: String(i + 1), run: () => showTab(v) }));
+    const cams = Object.values(state.cams).map((c) => ({ group: "Cameras", icon: "camera", label: t("Open {name}", { name: t(c.name) }), hint: t(c.is_file ? "Sample video" : "Live"), run: () => openCam(c.id) }));
     const acts = [
-      { group: "Actions", icon: "run", label: "Run the night report now", hint: "Night Report", run: () => { showTab("report"); $("#runReport").click(); } },
-      { group: "Actions", icon: "out", label: "Sign out", hint: "Back to the login page", run: () => { location.href = "/logout"; } },
+      { group: "Actions", icon: "run", label: t("Run the night report now"), hint: t("Night Report"), run: () => { showTab("report"); $("#runReport").click(); } },
+      { group: "Actions", icon: "out", label: t("Sign out"), hint: t("Back to the login page"), run: () => { location.href = "/logout"; } },
     ];
     const match = (c) => !lo || c.label.toLowerCase().includes(lo) || (c.hint || "").toLowerCase().includes(lo);
     return out.concat(views.filter(match), cams.filter(match), acts.filter(match));
@@ -1338,7 +1336,7 @@
     if (state.tab === "watch") { loadWatches(); loadAlerts(); }
   }
   $("#demoRebuild").addEventListener("click", async () => {
-    try { const r = await api("/api/demo/rebuild", { method: "POST" }); toast("Sample week rebuilt", `${fmtNum(r.events)} sightings added.`, { ms: 3500 }); refreshAll(); }
+    try { const r = await api("/api/demo/rebuild", { method: "POST" }); toast(t("Sample week rebuilt"), t("{n} sightings added.", { n: fmtNum(r.events) }), { ms: 3500 }); refreshAll(); }
     catch (e) { toast("Could not rebuild the sample week", e.message, { error: true }); }
   });
   $("#demoClear").addEventListener("click", async () => {
@@ -1360,6 +1358,6 @@
     setInterval(loadOverview, 30000);
   }
   // shared with the Phase 2 modules (static/r2.js)
-  window.WW = { api, el, toast, eventCard, openEvent, fmtWhen };
+  window.WW = { api, el, toast, eventCard, openEvent, fmtWhen, t, N };
   start();
 })();
