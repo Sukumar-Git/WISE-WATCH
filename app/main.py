@@ -545,8 +545,11 @@ def look_closer(body: dict = Body(...)):
 
 
 @app.get("/api/search")
-def search(q: str = "", limit: int = Query(60, le=300)):
-    res = run_search(S.db, S.parser, q, limit=limit)
+def search(q: str = Query("", max_length=300), limit: int = Query(60, ge=1, le=300),
+           scope: str = Query("all", pattern="^(all|live|videos)$"), camera: str | None = Query(None, max_length=40),
+           min_conf: float = Query(0.0, ge=0, le=1), sort: str = Query("newest", pattern="^(newest|confident)$")):
+    res = run_search(S.db, S.parser, q, limit=limit, scope=scope, camera=camera, min_conf=min_conf, sort=sort,
+                     upload_ids=set(S.uploads))
     res["results"] = [_decorate(r) for r in res["results"]]
     return res
 
@@ -915,13 +918,20 @@ def _ev_for(row: dict) -> dict:
 
 
 @app.get("/api/p2/ask")
-def p2_ask(q: str = "", limit: int = Query(24, le=100)):
+def p2_ask(q: str = Query("", max_length=300), limit: int = Query(24, ge=1, le=100),
+           scope: str = Query("all", pattern="^(all|live|videos)$"), camera: str | None = Query(None, max_length=40),
+           min_match: float = Query(0.3, ge=0, le=1)):
     if not S.clip or not S.clip.ready:
         raise HTTPException(409, "The CLIP model is still getting ready. Try again in a minute.")
     en = to_english(q)  # Telugu / Hindi words -> English for CLIP
-    res = S.embedder.ask(en["text"], limit=limit, camera_words=S.camera_names)
+    rule = S.parser.parse(en["text"]) if S.parser else None
+    res = S.embedder.ask(en["text"], limit=limit, camera_words=S.camera_names, scope=scope, camera=camera,
+                         upload_ids=set(S.uploads), rule=rule, zones=S.parser.zones if S.parser else (),
+                         min_match=min_match)
     res["understood"] = en
-    res["results"] = [{**_ev_for(r), "score": r["score"], "track_uid": r["track_uid"]} for r in res["results"]]
+    res["results"] = [{**_ev_for(r), "score": r["score"], "track_uid": r["track_uid"], "match": r["match"],
+                       "match_level": r["match_level"], "confidence": r["confidence"],
+                       "confidence_level": r["confidence_level"]} for r in res["results"]]
     res["status"] = _p2_status()
     return res
 
