@@ -1,2 +1,191 @@
-# WISE-WATCH
-Search CCTV recordings in plain words and jump straight to the moment. Runs fully in the browser with YOLOv8n.
+# WiseWatch
+
+Search your CCTV in plain words, and catch unusual activity as it happens.
+
+WiseWatch watches camera videos on your own laptop. It finds every person and vehicle,
+gives each one a steady ID, reads number plates, and flags running, falls, bags left
+behind and loitering. You can type things like "red bike at the main gate" or
+"man with a dog", get a WhatsApp ping when something you care about shows up, and read
+a short report of each night.
+
+Everything runs on your computer. No account, no cloud, nothing is uploaded anywhere.
+
+---
+
+## Start it on Windows (3 steps)
+
+1. **Install Python once.** Get Python 3.12 from https://www.python.org/downloads/ .
+   On the first screen of the installer, tick **"Add python.exe to PATH"**, then click Install.
+2. **Unzip** the WiseWatch folder anywhere, for example on your Desktop.
+3. **Double-click `start.bat`.**
+
+The first start needs the internet once. It downloads about 1 GB of packages and takes
+5 to 15 minutes. After that, every start takes a few seconds and works offline.
+
+Your browser opens WiseWatch by itself at **http://127.0.0.1:8000**.
+Keep the black window open while you use WiseWatch. Close it to stop.
+
+**Sign in** with username `admin` and password `wisewatch`.
+Change them before you show WiseWatch to anyone: open the `.env` file in Notepad, set
+`WISEWATCH_USERNAME=` and `WISEWATCH_PASSWORD=` to your own, save, and start WiseWatch again.
+Forgot the password? Just look in the `.env` file, or set a new one there.
+
+On Mac or Linux, run `./start.sh` in a terminal instead.
+
+---
+
+## What you see
+
+- **Login page:** the cameras stay locked until you sign in. Tick "Keep me signed in" to stay in
+  for 30 days, otherwise you are asked again after 12 hours. Sign out from the round button at
+  the top right. Five wrong passwords in a row pause sign-in for a minute.
+- **Overview:** today's numbers, the camera wall and the last 24 hours on one screen.
+  Press **Ctrl K** (or `/`) anywhere to search footage or jump to a view, and **1 to 7** to switch views.
+- **Camera wall:** two sample cameras with live boxes, IDs and motion trails.
+- **24-hour timeline:** how busy each hour was, with amber and red marks for unusual moments.
+- **Search:** type plain words. Try `red bike at the main gate`, `person with a backpack`,
+  `man with a dog`, `car with plate KA01`, `people in the parking after 6pm`.
+  If nothing is found, **Look closer** checks the last few seconds of video for that word.
+- **Unusual:** every running, fall, bag left behind and loitering event, with filters.
+- **Live Watch:** say what to watch for, like `bag left behind`. WiseWatch pings you when it happens.
+- **Night Report:** busiest hours and anything unusual. It runs by itself each night, or press **Run now**.
+- **Follow:** pick a person and see where they went next across cameras.
+- **Your videos:** drag in your own video file. WiseWatch reads it and makes it searchable.
+
+The dashboard opens with a week of demo history made from the sample videos,
+so it looks full from the first second.
+
+**Demo tip:** in **Your videos**, upload `samples/courtyard_3x_speed_running_test.mp4`.
+It is the courtyard clip sped up 3 times, so people look like they are running.
+Watch the "Running" flags appear in the Unusual tab.
+
+---
+
+## Phase 2 (MC-2): R1 and R2
+
+Two new views in the menu, under **Phase 2**:
+
+- **Timeline (R1, key 8):** press **Load 3 samples**. Each video is checked in your browser with
+  YOLO11n (ONNX Runtime Web, WebGPU if your browser has it, otherwise WebAssembly). All three sit on
+  one timeline with markers. The courtyard videos get the walkway zone. Press **Person in zone > 10 s**:
+  it finds people in both courtyard videos in milliseconds. Click a result to jump to it, press
+  **Export ±10 s** to download the clip (ffmpeg.wasm). Each index is saved in the browser (IndexedDB)
+  and in WiseWatch's database, so opening the page again needs no re-indexing.
+- **Ask & metrics (R2, key 9):** type a sentence like `red bike near gate`. Every tracked object's
+  picture has a CLIP embedding (CLIP ViT-B/32), and the closest pictures come first.
+  You can also ask in Telugu or Hindi, in their own script or typed in English letters
+  (`గేటు దగ్గర ఎర్ర సైకిల్`, `gate ke paas laal cycle`). A CCTV word list turns the question into English
+  first, and the page shows what it understood. Below it:
+  - **Accuracy:** precision and recall of YOLO11n/s/m on 200 hand-labelled frames
+    (PASCAL VOC 2007 test, in `data/eval/voc200`). **Measure again** re-runs it.
+  - **Speed:** **Measure speed now** times YOLO11n on 40 video frames with WebGPU and with WASM in
+    your browser and saves the numbers.
+  - **Same person across clips:** pick a person to see the most similar people on other cameras and in
+    your uploaded clips. Tip: upload `samples/courtyard_3x_speed_running_test.mp4` in **Your videos** first.
+
+The first start after this update downloads the CLIP model once (about 300 MB, from the Ultralytics
+GitHub release) into `models/`. The pill at the top of **Ask & metrics** shows the progress.
+
+Python: use **3.12** (3.11 and 3.13 also work). Python 3.14 is too new for PyTorch on Windows.
+
+---
+
+## Get WhatsApp alerts (optional, free)
+
+1. Get your free CallMeBot key by following the WhatsApp steps on https://www.callmebot.com .
+2. Open the file `.env` in the WiseWatch folder with Notepad, fill in
+   `CALLMEBOT_PHONE=` (your number with country code, like +919876543210) and
+   `CALLMEBOT_APIKEY=` (your key), save, and restart WiseWatch.
+
+Without a key, alerts still show in the dashboard, so the demo works either way.
+Your number and key stay in `.env` only. They are never written into the code.
+
+---
+
+## Change settings
+
+To switch the login off (only on a computer nobody else uses), set `login: false` under `app:`
+in `config.yaml`. `session_hours` and `remember_days` there set how long a sign-in lasts.
+
+Open `config.yaml` with Notepad. Each line has a short note. The most useful ones:
+
+| Setting | What it does |
+|---|---|
+| `model: weights: auto` | `auto` uses the medium model, and the small one if your laptop is too slow for it (more cameras need a faster model). Use `large` for the most accurate (and slowest). |
+| `processing: fps: 4` | Frames checked per second on live cameras. Set `8` on a fast laptop to catch running better. |
+| `cameras:` | Point `source` at your own video file, a webcam (`0`) or an `rtsp://` camera link. |
+| `demo: enabled: true` | Set to `false` for real use, so the demo history is not shown. |
+| `storage: keep_days: 30` | Live sightings and pictures older than this are deleted each night. `0` keeps everything. |
+| `app: host` | Use `0.0.0.0` to open the dashboard from a phone on the same Wi-Fi. |
+
+Restart WiseWatch after a change.
+
+### Running 4 live cameras
+
+All cameras share one detection model, so the computer's speed is split between them.
+
+1. In `config.yaml`, add each camera under `cameras:` (a ready-made example is in the file).
+   Use the `rtsp://` link from the camera. WiseWatch reads RTSP over TCP, which avoids smeared frames.
+2. Keep `processing: fps: 4` (or lower, `2`, on a slow laptop) and `model: weights: auto`.
+   `auto` now works out how many cameras there are and picks a model that is quick enough for all of them.
+3. Set `demo: enabled: false` so the sample history does not fill the database.
+4. If the computer is still struggling, set `features: wider_object_list: false`, or `number_plates: false`.
+   Those two extras use the most background CPU.
+
+If a computer cannot keep up, WiseWatch checks fewer pictures per second instead of showing an old picture:
+the dashboard stays live. A camera that sends nothing for 20 seconds is reconnected by itself.
+Sightings and pictures older than `storage: keep_days` (30 by default) are cleaned up every night, so the disk does not fill up.
+
+---
+
+## How it works
+
+1. **YOLO11** (bundled in `models/`) finds people, vehicles, bags and animals in each frame.
+2. **ByteTrack** links the boxes into one steady ID per object and keeps its path.
+3. A small plate finder and reader read number plates on vehicles.
+4. A wider list of 4,585 everyday words (helmet, ladder, dog, jacket ...) tags each sighting.
+5. Simple rules on how a box moves flag running, falls, bags left behind and loitering.
+6. Every sighting goes into a local SQLite database with a snapshot picture.
+7. Search turns your words into filters (thing, colour, place, time, plate). No chatbot is used.
+
+All model files are already in the `models` folder, so nothing downloads during a demo.
+
+---
+
+## Honest limits
+
+- **Number plates** are read when the plate is at least about 11 pixels tall in the picture.
+  Far-away or blurry CCTV plates often cannot be read. The sample videos have no readable plates.
+- **Running** needs about 8 frames a second. Uploaded videos use 8. Live cameras use 4 by default.
+- **Falls and bags left behind** were tested with made-up box movements, not real footage,
+  because the sample videos have none. Treat them as early versions.
+- **"Man with a dog" style searches** use the wider word list, which is less sure than the main
+  detector. Check the picture before you rely on it.
+- **Tested on Linux.** The Windows start file was written carefully but not run on a real
+  Windows laptop yet. If something fails, see below.
+
+---
+
+## If something goes wrong
+
+- **"Python is not installed yet"**: install Python as in step 1, and tick "Add python.exe to PATH".
+- **Setup stopped half way**: check the internet, delete the `.venv` folder, and double-click `start.bat` again.
+- **Browser did not open**: open http://127.0.0.1:8000 yourself.
+- **"Port 8000 is in use"**: WiseWatch may already be open in another window. Otherwise change `port: 8000` in `config.yaml` to `8001`, and open http://127.0.0.1:8001 .
+- **Very slow**: set `weights: small` in `config.yaml`, or close other heavy programs.
+
+---
+
+## Folder map
+
+| Folder | What is in it |
+|---|---|
+| `app/` | The Python code (server, login, camera reader, search, alerts, report) |
+| `static/` | The login page and the dashboard (HTML, CSS, JavaScript) |
+| `models/` | The bundled model files |
+| `samples/` | Sample videos |
+| `data/` | The database and snapshot pictures (made on first start) |
+| `tests/` | Automatic checks. Run `.venv\Scripts\python -m pip install pytest` then `.venv\Scripts\python -m pytest` |
+
+Credits: YOLO11 and YOLOE models by Ultralytics (AGPL-3.0). Plate models from
+open-image-models and fast-plate-ocr (MIT). Sample clips: OpenCV and Intel IoT DevKit sample videos.

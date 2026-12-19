@@ -1,0 +1,120 @@
+# WiseWatch settings. Change values here, then restart WiseWatch.
+# Your WhatsApp number and keys do NOT go here. They go in the .env file.
+
+app:
+  title: WiseWatch
+  host: 127.0.0.1          # use 0.0.0.0 to open the dashboard from a phone on the same Wi-Fi
+  port: 8000
+  open_browser: true
+  public_url: ""           # e.g. http://192.168.1.20:8000 so WhatsApp messages carry a working photo link
+  login: true              # ask for the username and password from .env (false = no login page)
+  session_hours: 12        # how long a login lasts
+  remember_days: 30        # how long it lasts with "Keep me signed in" ticked
+
+model:
+  # auto   = use the more accurate medium model, or the small one if this computer is slow
+  # small / medium / large = always use that one (large is the most accurate and the slowest)
+  # or a path to your own trained model, e.g. models/best.pt
+  weights: auto
+  auto_limit_ms: 140         # "auto" drops to the small model if the medium one is slower than this per frame
+  confidence: 0.35
+  image_size: 640
+  device: cpu                  # "cpu", or "0" for an NVIDIA GPU
+  # Which things to keep. Empty list [] = keep every class your model knows.
+  # With your own trained model, set this to [] or to your own class names.
+  classes: [person, bicycle, car, motorcycle, bus, truck, backpack, handbag, suitcase, umbrella, dog, cat]
+
+# Extra checks. Each one can be switched off if a computer is slow.
+features:
+  number_plates: true      # read number plates on cars, bikes, buses and trucks (when they are big enough)
+  wider_object_list: true  # also tag 4,585 everyday things (helmet, ladder, jacket ...) for searching
+
+# Unusual activity found from how a tracked box moves
+unusual:
+  running_speed: 1.7       # body heights per second that count as running
+  running_seconds: 0.7
+  fall_width_ratio: 1.05   # a fallen person's box is wider than it is tall
+  fall_seconds: 0.6
+  bag_left_seconds: 30     # a bag still for this long with nobody near it is "left behind"
+  bag_alone_share: 0.85
+  loiter_max_move: 0.15
+
+uploads:
+  max_mb: 800              # biggest video you can upload from the dashboard
+
+processing:
+  draw_trails: true        # draw each object's recent path on the live picture
+  fps: 4                   # frames checked per second, per live camera. 8 catches people running far
+                           # better, but needs a fast laptop. Uploaded videos always use upload_fps.
+  upload_fps: 8            # uploaded videos are checked offline, so they can afford a closer look
+  max_frame_width: 960
+  snapshot_width: 640
+  min_box_size: 0.012      # ignore tiny boxes (fraction of the frame)
+
+storage:
+  database: data/wisewatch.db
+  snapshots: data/snapshots
+  keep_days: 30            # live sightings and their pictures older than this are cleaned up every night
+                           # (0 = keep everything). Sample history and uploaded videos are never deleted.
+
+# Cameras. "source" can be a video file, a webcam number (0), or an rtsp:// link.
+# Zones are shapes drawn on the picture. Points are fractions: 0,0 is top-left, 1,1 is bottom-right.
+cameras:
+  - id: cam1
+    name: Gate Camera
+    source: samples/main_gate.mp4
+    loop: true
+    neighbours: [cam2]
+    zones:
+      - name: main gate
+        polygon: [[0, 0], [1, 0], [1, 0.38], [0, 0.38]]
+      - name: parking
+        polygon: [[0, 0.38], [1, 0.38], [1, 1], [0, 1]]
+
+  - id: cam2
+    name: Courtyard Camera
+    source: samples/courtyard.mp4
+    loop: true
+    neighbours: [cam1]
+    zones:
+      - name: walkway
+        polygon: [[0, 0.30], [0.62, 0.22], [1, 0.16], [1, 0.86], [0.55, 0.52], [0, 0.44]]
+      - name: lawn
+        polygon: [[0, 0.44], [0.55, 0.52], [1, 0.86], [1, 1], [0, 1]]
+
+  # More cameras: copy a block like this one. For 4 live cameras keep processing.fps at 4 or lower,
+  # leave model.weights on auto (it picks a model fast enough for all cameras) and turn demo off below.
+  # - id: cam3
+  #   name: Back Door
+  #   source: rtsp://user:password@192.168.1.30:554/stream1
+  #   loop: false
+  #   neighbours: [cam1]
+  #   zones:
+  #     - name: back door
+  #       polygon: [[0, 0], [1, 0], [1, 1], [0, 1]]
+
+live_watch:
+  cooldown_seconds: 60     # wait this long before pinging again for the same watch
+
+night_report:
+  run_at: "23:30"          # every night at this time
+  quiet_hours: "23:00-05:00"
+  loiter_minutes: 5        # someone standing in one spot this long is flagged
+  crowd_size: 15           # this many people in one picture at once is a crowd
+  busy_factor: 2.0         # an hour this many times busier than normal is flagged
+  send_whatsapp: false     # also send the report text to WhatsApp
+
+follow:
+  max_gap_seconds: 180     # how long someone can take to walk between neighbouring cameras
+
+# Extra words you want Search and Live Watch to understand.
+# word: [class names from your model]
+synonyms:
+  cycle: [bicycle]
+  two wheeler: [bicycle, motorcycle]
+
+# Demo history: a week of sightings made from the sample videos, so the
+# dashboard is full the moment it opens. Set enabled: false for real use.
+demo:
+  enabled: true
+  starter_watch: bike at the main gate
