@@ -346,6 +346,8 @@ class CameraWorker:
                     }
                 self.tracks[tid] = st
             st["hits"] += 1
+            st["conf_sum"] = st.get("conf_sum", 0.0) + float(score)   # the track's average detector confidence
+            st["conf_n"] = st.get("conf_n", 0) + 1
             if st["hits"] <= 6:
                 st["obj_votes"][obj] += 1
                 top = st["obj_votes"].most_common(1)[0][0]
@@ -565,6 +567,7 @@ class CameraWorker:
             "max_move": st["max_move"], "zone": st.get("zone"), "snapshot": st.get("snapshot"),
             "source": self.source_tag, "first_event": st.get("first_event"),
             "path": json.dumps(st["path"]) if st.get("path") else None,
+            "conf": round(st["conf_sum"] / st["conf_n"], 3) if st.get("conf_n") else None,
         }
 
     def _flush_track(self, st):
