@@ -1,0 +1,22 @@
+# Python
+.venv/
+.venv-*/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets and per-machine state
+.env
+data/session.key
+
+# Generated at run time (the app rebuilds all of this)
+data/wisewatch.db*
+data/_template_build.db*
+data/uploads/
+data/snapshots/*
+!data/snapshots/sample/
+*.log
+*.part
+
+# CLIP is 303 MB (over GitHub's 100 MB file limit). The app downloads it by itself on first start.
+models/clip_b32_datacomp.ts

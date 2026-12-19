@@ -1,0 +1,7143 @@
+{
+ "source": "PASCAL VOC 2007 test set (hand-drawn boxes), http://host.robots.ox.ac.uk/pascal/VOC/voc2007/",
+ "rule": "first 200 test images that contain a person, bicycle, car, motorbike or bus",
+ "classes": [
+  "bicycle",
+  "bus",
+  "car",
+  "motorcycle",
+  "person"
+ ],
+ "frames": [
+  {
+   "file": "000001.jpg",
+   "width": 353,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      7.0,
+      11.0,
+      352.0,
+      498.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000004.jpg",
+   "width": 500,
+   "height": 406,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      12.0,
+      310.0,
+      84.0,
+      362.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      361.0,
+      329.0,
+      500.0,
+      389.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      234.0,
+      327.0,
+      334.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      174.0,
+      326.0,
+      252.0,
+      364.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      138.0,
+      319.0,
+      189.0,
+      359.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      107.0,
+      324.0,
+      150.0,
+      353.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      83.0,
+      322.0,
+      121.0,
+      350.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000010.jpg",
+   "width": 354,
+   "height": 480,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      132.0,
+      71.0,
+      245.0,
+      284.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000014.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "bus",
+     "box": [
+      71.0,
+      162.0,
+      302.0,
+      228.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      184.0,
+      193.0,
+      500.0,
+      316.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      415.0,
+      179.0,
+      500.0,
+      222.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      313.0,
+      7.0,
+      344.0,
+      65.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      330.0,
+      3.0,
+      361.0,
+      61.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      356.0,
+      7.0,
+      401.0,
+      61.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      162.0,
+      196.0,
+      267.0,
+      244.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000015.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "bicycle",
+     "box": [
+      76.0,
+      135.0,
+      360.0,
+      358.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000022.jpg",
+   "width": 500,
+   "height": 332,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      185.0,
+      43.0,
+      255.0,
+      230.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000025.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      319.0,
+      1.0,
+      496.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      220.0,
+      3.0,
+      341.0,
+      374.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      134.0,
+      13.0,
+      220.0,
+      148.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      57.0,
+      53.0,
+      104.0,
+      139.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      278.0,
+      0.0,
+      331.0,
+      86.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      319.0,
+      21.0,
+      344.0,
+      96.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      336.0,
+      0.0,
+      390.0,
+      107.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000027.jpg",
+   "width": 486,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      173.0,
+      100.0,
+      349.0,
+      351.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000038.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "bicycle",
+     "box": [
+      158.0,
+      177.0,
+      279.0,
+      246.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      0.0,
+      234.0,
+      43.0,
+      315.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      191.0,
+      110.0,
+      261.0,
+      240.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000043.jpg",
+   "width": 333,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      173.0,
+      228.0,
+      324.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      4.0,
+      144.0,
+      250.0,
+      500.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      18.0,
+      5.0,
+      323.0,
+      500.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000054.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "bus",
+     "box": [
+      23.0,
+      53.0,
+      472.0,
+      292.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000055.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "motorcycle",
+     "box": [
+      208.0,
+      131.0,
+      275.0,
+      222.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      218.0,
+      106.0,
+      273.0,
+      187.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      464.0,
+      272.0,
+      483.0,
+      324.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      435.0,
+      278.0,
+      456.0,
+      327.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000058.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      333.0,
+      0.0,
+      436.0,
+      373.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      195.0,
+      79.0,
+      309.0,
+      326.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      278.0,
+      52.0,
+      334.0,
+      267.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      28.0,
+      108.0,
+      359.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000059.jpg",
+   "width": 375,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      109.0,
+      209.0,
+      328.0,
+      500.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      71.0,
+      271.0,
+      115.0,
+      356.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      124.0,
+      273.0,
+      171.0,
+      353.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000069.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      304.0,
+      154.0,
+      390.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000071.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      60.0,
+      74.0,
+      443.0,
+      274.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000074.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      57.0,
+      60.0,
+      475.0,
+      283.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000076.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      62.0,
+      77.0,
+      265.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      256.0,
+      74.0,
+      448.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      361.0,
+      129.0,
+      446.0,
+      261.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      471.0,
+      156.0,
+      500.0,
+      343.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      456.0,
+      208.0,
+      478.0,
+      255.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      438.0,
+      169.0,
+      458.0,
+      216.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      246.0,
+      141.0,
+      288.0,
+      197.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      43.0,
+      161.0,
+      84.0,
+      286.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      76.0,
+      156.0,
+      120.0,
+      245.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      0.0,
+      158.0,
+      26.0,
+      283.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      23.0,
+      173.0,
+      45.0,
+      201.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000082.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      21.0,
+      92.0,
+      493.0,
+      298.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      0.0,
+      0.0,
+      207.0,
+      88.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000085.jpg",
+   "width": 500,
+   "height": 330,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      21.0,
+      69.0,
+      254.0,
+      327.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      337.0,
+      11.0,
+      500.0,
+      199.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000090.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      32.0,
+      32.0,
+      307.0,
+      255.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      139.0,
+      208.0,
+      416.0,
+      333.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000094.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "motorcycle",
+     "box": [
+      15.0,
+      0.0,
+      500.0,
+      333.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      0.0,
+      53.0,
+      144.0,
+      161.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000096.jpg",
+   "width": 330,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      1.0,
+      143.0,
+      176.0,
+      500.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      139.0,
+      108.0,
+      330.0,
+      500.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000097.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      207.0,
+      138.0,
+      267.0,
+      235.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000103.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      0.0,
+      240.0,
+      47.0,
+      276.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      25.0,
+      233.0,
+      85.0,
+      265.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      97.0,
+      221.0,
+      143.0,
+      252.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      182.0,
+      216.0,
+      203.0,
+      230.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "car",
+     "box": [
+      200.0,
+      210.0,
+      213.0,
+      223.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "car",
+     "box": [
+      159.0,
+      217.0,
+      179.0,
+      229.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "car",
+     "box": [
+      54.0,
+      222.0,
+      93.0,
+      238.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "car",
+     "box": [
+      28.0,
+      226.0,
+      61.0,
+      236.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "car",
+     "box": [
+      0.0,
+      229.0,
+      30.0,
+      242.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000105.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      201.0,
+      70.0,
+      295.0,
+      215.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      169.0,
+      106.0,
+      239.0,
+      206.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000111.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      414.0,
+      269.0,
+      500.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      336.0,
+      181.0,
+      356.0,
+      206.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      290.0,
+      176.0,
+      309.0,
+      202.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      277.0,
+      184.0,
+      300.0,
+      212.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      232.0,
+      175.0,
+      253.0,
+      202.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      220.0,
+      183.0,
+      249.0,
+      216.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      184.0,
+      186.0,
+      209.0,
+      214.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      177.0,
+      176.0,
+      201.0,
+      200.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      148.0,
+      185.0,
+      171.0,
+      213.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      111.0,
+      185.0,
+      135.0,
+      222.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      91.0,
+      197.0,
+      141.0,
+      227.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      141.0,
+      205.0,
+      177.0,
+      222.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      178.0,
+      204.0,
+      213.0,
+      222.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      173.0,
+      191.0,
+      190.0,
+      209.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      217.0,
+      204.0,
+      251.0,
+      216.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      241.0,
+      196.0,
+      260.0,
+      210.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      274.0,
+      201.0,
+      306.0,
+      216.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      301.0,
+      197.0,
+      318.0,
+      209.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      332.0,
+      191.0,
+      362.0,
+      210.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000124.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      1.0,
+      5.0,
+      104.0,
+      146.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      229.0,
+      24.0,
+      320.0,
+      138.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      77.0,
+      14.0,
+      478.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000127.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      67.0,
+      20.0,
+      371.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000135.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      207.0,
+      193.0,
+      332.0,
+      259.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000137.jpg",
+   "width": 333,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      95.0,
+      429.0,
+      164.0,
+      482.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      132.0,
+      359.0,
+      142.0,
+      390.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      121.0,
+      354.0,
+      135.0,
+      392.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000139.jpg",
+   "width": 500,
+   "height": 334,
+   "boxes": [
+    {
+     "cls": "bicycle",
+     "box": [
+      113.0,
+      123.0,
+      262.0,
+      275.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      150.0,
+      51.0,
+      265.0,
+      209.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      0.0,
+      172.0,
+      98.0,
+      334.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000144.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      1.0,
+      99.0,
+      134.0,
+      333.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      165.0,
+      65.0,
+      279.0,
+      193.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      350.0,
+      2.0,
+      438.0,
+      304.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      343.0,
+      7.0,
+      500.0,
+      333.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000151.jpg",
+   "width": 375,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      3.0,
+      48.0,
+      375.0,
+      440.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000152.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      59.0,
+      98.0,
+      123.0,
+      152.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      412.0,
+      92.0,
+      500.0,
+      156.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      308.0,
+      92.0,
+      421.0,
+      141.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      115.0,
+      81.0,
+      405.0,
+      285.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000155.jpg",
+   "width": 360,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "bicycle",
+     "box": [
+      93.0,
+      50.0,
+      134.0,
+      124.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      121.0,
+      159.0,
+      168.0,
+      255.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      222.0,
+      287.0,
+      305.0,
+      419.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      88.0,
+      6.0,
+      137.0,
+      89.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      113.0,
+      119.0,
+      171.0,
+      208.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      220.0,
+      249.0,
+      299.0,
+      359.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000166.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      323.0,
+      169.0,
+      354.0,
+      285.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      242.0,
+      179.0,
+      292.0,
+      227.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      1.0,
+      169.0,
+      22.0,
+      266.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      25.0,
+      177.0,
+      47.0,
+      230.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      66.0,
+      113.0,
+      160.0,
+      238.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000168.jpg",
+   "width": 318,
+   "height": 480,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      71.0,
+      101.0,
+      223.0,
+      304.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000172.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      28.0,
+      53.0,
+      456.0,
+      321.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000178.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      0.0,
+      0.0,
+      102.0,
+      216.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      79.0,
+      1.0,
+      203.0,
+      120.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      379.0,
+      3.0,
+      500.0,
+      210.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      209.0,
+      2.0,
+      351.0,
+      92.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      334.0,
+      0.0,
+      394.0,
+      107.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000181.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      258.0,
+      158.0,
+      410.0,
+      287.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      120.0,
+      153.0,
+      304.0,
+      369.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      16.0,
+      128.0,
+      277.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      0.0,
+      242.0,
+      189.0,
+      375.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000182.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      113.0,
+      49.0,
+      325.0,
+      372.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000185.jpg",
+   "width": 449,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      238.0,
+      238.0,
+      338.0,
+      378.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000188.jpg",
+   "width": 500,
+   "height": 264,
+   "boxes": [
+    {
+     "cls": "bus",
+     "box": [
+      88.0,
+      87.0,
+      500.0,
+      200.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      28.0,
+      108.0,
+      68.0,
+      215.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      405.0,
+      145.0,
+      500.0,
+      216.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      0.0,
+      139.0,
+      139.0,
+      202.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000191.jpg",
+   "width": 333,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      28.0,
+      180.0,
+      147.0,
+      499.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      306.0,
+      221.0,
+      333.0,
+      428.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      300.0,
+      251.0,
+      310.0,
+      281.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      292.0,
+      248.0,
+      301.0,
+      272.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      282.0,
+      250.0,
+      292.0,
+      265.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      233.0,
+      244.0,
+      244.0,
+      273.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      223.0,
+      243.0,
+      232.0,
+      271.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      203.0,
+      243.0,
+      218.0,
+      296.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      188.0,
+      247.0,
+      197.0,
+      269.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      179.0,
+      237.0,
+      187.0,
+      252.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      166.0,
+      244.0,
+      188.0,
+      295.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      139.0,
+      244.0,
+      155.0,
+      293.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      122.0,
+      234.0,
+      132.0,
+      250.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      223.0,
+      232.0,
+      316.0,
+      438.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000195.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "bus",
+     "box": [
+      5.0,
+      14.0,
+      482.0,
+      373.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000197.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      34.0,
+      55.0,
+      466.0,
+      259.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000201.jpg",
+   "width": 500,
+   "height": 344,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      179.0,
+      71.0,
+      234.0,
+      124.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      315.0,
+      28.0,
+      376.0,
+      93.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      267.0,
+      80.0,
+      384.0,
+      248.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      255.0,
+      134.0,
+      378.0,
+      314.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      325.0,
+      58.0,
+      391.0,
+      134.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000202.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      0.0,
+      7.0,
+      335.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000205.jpg",
+   "width": 375,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      106.0,
+      155.0,
+      304.0,
+      482.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000206.jpg",
+   "width": 375,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      300.0,
+      377.0,
+      315.0,
+      412.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      263.0,
+      377.0,
+      273.0,
+      396.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      254.0,
+      377.0,
+      266.0,
+      395.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      88.0,
+      348.0,
+      189.0,
+      500.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000212.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      1.0,
+      81.0,
+      198.0,
+      332.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      138.0,
+      140.0,
+      206.0,
+      195.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      242.0,
+      102.0,
+      288.0,
+      170.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      281.0,
+      99.0,
+      341.0,
+      195.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      3.0,
+      109.0,
+      30.0,
+      160.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      264.0,
+      139.0,
+      302.0,
+      193.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      321.0,
+      132.0,
+      456.0,
+      223.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      467.0,
+      122.0,
+      499.0,
+      221.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      430.0,
+      113.0,
+      463.0,
+      184.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      320.0,
+      59.0,
+      369.0,
+      142.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      350.0,
+      67.0,
+      384.0,
+      113.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000226.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      232.0,
+      160.0,
+      296.0,
+      221.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      351.0,
+      167.0,
+      404.0,
+      243.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000230.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "bicycle",
+     "box": [
+      161.0,
+      166.0,
+      397.0,
+      357.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      249.0,
+      71.0,
+      357.0,
+      355.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000231.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "bus",
+     "box": [
+      86.0,
+      109.0,
+      278.0,
+      206.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      336.0,
+      123.0,
+      366.0,
+      227.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000237.jpg",
+   "width": 480,
+   "height": 354,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      231.0,
+      36.0,
+      337.0,
+      201.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000238.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      442.0,
+      251.0,
+      490.0,
+      374.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000239.jpg",
+   "width": 500,
+   "height": 334,
+   "boxes": [
+    {
+     "cls": "bus",
+     "box": [
+      62.0,
+      25.0,
+      468.0,
+      219.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      0.0,
+      137.0,
+      33.0,
+      206.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      28.0,
+      165.0,
+      82.0,
+      238.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000240.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      262.0,
+      174.0,
+      438.0,
+      234.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      59.0,
+      155.0,
+      146.0,
+      221.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      373.0,
+      153.0,
+      416.0,
+      181.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      347.0,
+      152.0,
+      374.0,
+      189.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      158.0,
+      152.0,
+      175.0,
+      193.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      175.0,
+      151.0,
+      206.0,
+      174.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000247.jpg",
+   "width": 375,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      113.0,
+      50.0,
+      273.0,
+      374.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      145.0,
+      142.0,
+      247.0,
+      395.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000248.jpg",
+   "width": 500,
+   "height": 332,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      188.0,
+      156.0,
+      308.0,
+      265.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000252.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      193.0,
+      167.0,
+      297.0,
+      241.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "bus",
+     "box": [
+      146.0,
+      53.0,
+      283.0,
+      224.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      238.0,
+      111.0,
+      266.0,
+      135.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000254.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      196.0,
+      238.0,
+      475.0,
+      333.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      0.0,
+      209.0,
+      197.0,
+      333.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      158.0,
+      246.0,
+      231.0,
+      314.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      0.0,
+      247.0,
+      41.0,
+      277.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "car",
+     "box": [
+      44.0,
+      244.0,
+      74.0,
+      274.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000258.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      349.0,
+      26.0,
+      500.0,
+      333.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000261.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "bicycle",
+     "box": [
+      0.0,
+      75.0,
+      405.0,
+      326.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      57.0,
+      78.0,
+      408.0,
+      295.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000264.jpg",
+   "width": 333,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "motorcycle",
+     "box": [
+      1.0,
+      81.0,
+      333.0,
+      500.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      114.0,
+      46.0,
+      309.0,
+      475.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000265.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "motorcycle",
+     "box": [
+      167.0,
+      174.0,
+      282.0,
+      319.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      130.0,
+      232.0,
+      231.0,
+      333.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      108.0,
+      178.0,
+      240.0,
+      333.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      15.0,
+      183.0,
+      134.0,
+      332.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      256.0,
+      28.0,
+      353.0,
+      135.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      2.0,
+      73.0,
+      65.0,
+      259.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000271.jpg",
+   "width": 500,
+   "height": 321,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      413.0,
+      181.0,
+      484.0,
+      237.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      337.0,
+      188.0,
+      357.0,
+      232.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      42.0,
+      168.0,
+      62.0,
+      231.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000272.jpg",
+   "width": 333,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      24.0,
+      70.0,
+      304.0,
+      500.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000279.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      297.0,
+      189.0,
+      373.0,
+      359.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      214.0,
+      198.0,
+      302.0,
+      367.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      74.0,
+      185.0,
+      213.0,
+      365.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000280.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      152.0,
+      67.0,
+      288.0,
+      325.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000283.jpg",
+   "width": 500,
+   "height": 459,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      332.0,
+      109.0,
+      456.0,
+      421.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      81.0,
+      13.0,
+      191.0,
+      301.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      330.0,
+      256.0,
+      436.0,
+      455.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      85.0,
+      129.0,
+      184.0,
+      354.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000284.jpg",
+   "width": 500,
+   "height": 334,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      200.0,
+      77.0,
+      440.0,
+      256.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000286.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      93.0,
+      217.0,
+      226.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      188.0,
+      10.0,
+      500.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000287.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      420.0,
+      64.0,
+      500.0,
+      129.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      412.0,
+      127.0,
+      500.0,
+      375.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      6.0,
+      0.0,
+      303.0,
+      374.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000291.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      290.0,
+      101.0,
+      326.0,
+      136.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      266.0,
+      113.0,
+      303.0,
+      135.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000293.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      12.0,
+      19.0,
+      65.0,
+      192.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      139.0,
+      32.0,
+      175.0,
+      133.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      170.0,
+      39.0,
+      200.0,
+      116.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      478.0,
+      48.0,
+      500.0,
+      76.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      0.0,
+      1.0,
+      456.0,
+      318.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      67.0,
+      61.0,
+      122.0,
+      99.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000297.jpg",
+   "width": 500,
+   "height": 468,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      268.0,
+      175.0,
+      366.0,
+      399.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      225.0,
+      177.0,
+      319.0,
+      365.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000299.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      159.0,
+      117.0,
+      290.0,
+      337.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      61.0,
+      44.0,
+      83.0,
+      69.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      85.0,
+      44.0,
+      112.0,
+      69.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      0.0,
+      56.0,
+      29.0,
+      88.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000300.jpg",
+   "width": 375,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      36.0,
+      191.0,
+      337.0,
+      447.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000301.jpg",
+   "width": 375,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      7.0,
+      294.0,
+      375.0,
+      487.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      14.0,
+      317.0,
+      106.0,
+      365.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      0.0,
+      334.0,
+      26.0,
+      361.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000310.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      269.0,
+      121.0,
+      352.0,
+      374.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      166.0,
+      102.0,
+      277.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      53.0,
+      162.0,
+      90.0,
+      240.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      117.0,
+      145.0,
+      135.0,
+      162.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000313.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      6.0,
+      192.0,
+      81.0,
+      233.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      73.0,
+      193.0,
+      140.0,
+      235.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      135.0,
+      195.0,
+      196.0,
+      236.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      207.0,
+      198.0,
+      259.0,
+      238.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      280.0,
+      198.0,
+      330.0,
+      239.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      359.0,
+      201.0,
+      419.0,
+      245.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      421.0,
+      202.0,
+      493.0,
+      247.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000315.jpg",
+   "width": 375,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      50.0,
+      194.0,
+      324.0,
+      500.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      1.0,
+      132.0,
+      112.0,
+      500.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      283.0,
+      98.0,
+      375.0,
+      500.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000319.jpg",
+   "width": 500,
+   "height": 332,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      154.0,
+      48.0,
+      229.0,
+      220.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000330.jpg",
+   "width": 480,
+   "height": 349,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      187.0,
+      45.0,
+      304.0,
+      208.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000339.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      1.0,
+      109.0,
+      214.0,
+      372.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      207.0,
+      183.0,
+      302.0,
+      373.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      300.0,
+      89.0,
+      472.0,
+      358.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      361.0,
+      173.0,
+      500.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000341.jpg",
+   "width": 500,
+   "height": 337,
+   "boxes": [
+    {
+     "cls": "bus",
+     "box": [
+      312.0,
+      112.0,
+      393.0,
+      200.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      428.0,
+      157.0,
+      441.0,
+      192.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      411.0,
+      153.0,
+      430.0,
+      190.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      382.0,
+      198.0,
+      500.0,
+      297.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      192.0,
+      136.0,
+      312.0,
+      222.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      47.0,
+      147.0,
+      177.0,
+      215.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      0.0,
+      203.0,
+      102.0,
+      337.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000342.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      94.0,
+      135.0,
+      328.0,
+      319.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000346.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      136.0,
+      77.0,
+      497.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      88.0,
+      201.0,
+      129.0,
+      247.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      71.0,
+      208.0,
+      111.0,
+      259.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000348.jpg",
+   "width": 500,
+   "height": 334,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      212.0,
+      101.0,
+      281.0,
+      324.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      265.0,
+      110.0,
+      322.0,
+      265.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      306.0,
+      127.0,
+      334.0,
+      181.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      100.0,
+      143.0,
+      382.0,
+      306.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000351.jpg",
+   "width": 332,
+   "height": 220,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      0.0,
+      27.0,
+      330.0,
+      156.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000353.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "motorcycle",
+     "box": [
+      78.0,
+      28.0,
+      441.0,
+      356.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      43.0,
+      44.0,
+      96.0,
+      78.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      116.0,
+      54.0,
+      149.0,
+      84.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000356.jpg",
+   "width": 318,
+   "height": 480,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      85.0,
+      115.0,
+      251.0,
+      322.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000358.jpg",
+   "width": 500,
+   "height": 400,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      88.0,
+      99.0,
+      387.0,
+      284.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      22.0,
+      32.0,
+      110.0,
+      287.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000361.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      216.0,
+      187.0,
+      286.0,
+      234.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      466.0,
+      116.0,
+      500.0,
+      146.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000364.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "motorcycle",
+     "box": [
+      53.0,
+      24.0,
+      454.0,
+      315.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      317.0,
+      36.0,
+      489.0,
+      161.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      368.0,
+      0.0,
+      458.0,
+      130.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000368.jpg",
+   "width": 333,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      49.0,
+      20.0,
+      272.0,
+      482.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000369.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      95.0,
+      88.0,
+      429.0,
+      277.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      230.0,
+      90.0,
+      500.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      0.0,
+      91.0,
+      120.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000377.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      114.0,
+      72.0,
+      201.0,
+      228.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      180.0,
+      89.0,
+      270.0,
+      221.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      202.0,
+      148.0,
+      315.0,
+      263.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      89.0,
+      157.0,
+      210.0,
+      266.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      21.0,
+      79.0,
+      121.0,
+      255.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      385.0,
+      76.0,
+      493.0,
+      253.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      338.0,
+      88.0,
+      406.0,
+      294.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      283.0,
+      98.0,
+      355.0,
+      270.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000378.jpg",
+   "width": 212,
+   "height": 320,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      47.0,
+      3.0,
+      160.0,
+      212.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000386.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      67.0,
+      129.0,
+      178.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000388.jpg",
+   "width": 332,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      1.0,
+      124.0,
+      175.0,
+      497.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      137.0,
+      5.0,
+      329.0,
+      500.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000390.jpg",
+   "width": 500,
+   "height": 408,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      7.0,
+      63.0,
+      492.0,
+      401.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000392.jpg",
+   "width": 500,
+   "height": 332,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      197.0,
+      57.0,
+      286.0,
+      197.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000393.jpg",
+   "width": 500,
+   "height": 332,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      234.0,
+      50.0,
+      309.0,
+      222.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000399.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "bicycle",
+     "box": [
+      22.0,
+      14.0,
+      479.0,
+      296.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000402.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      11.0,
+      183.0,
+      393.0,
+      324.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      420.0,
+      164.0,
+      467.0,
+      199.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "car",
+     "box": [
+      1.0,
+      159.0,
+      119.0,
+      224.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000405.jpg",
+   "width": 338,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      15.0,
+      38.0,
+      312.0,
+      479.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000409.jpg",
+   "width": 332,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      43.0,
+      18.0,
+      332.0,
+      290.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000410.jpg",
+   "width": 332,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      15.0,
+      188.0,
+      66.0,
+      348.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      270.0,
+      223.0,
+      306.0,
+      318.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000413.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      138.0,
+      148.0,
+      270.0,
+      344.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      67.0,
+      287.0,
+      128.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      0.0,
+      208.0,
+      73.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      292.0,
+      170.0,
+      469.0,
+      375.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      148.0,
+      265.0,
+      329.0,
+      375.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      124.0,
+      303.0,
+      171.0,
+      368.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000414.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      117.0,
+      87.0,
+      206.0,
+      187.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000415.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      11.0,
+      104.0,
+      490.0,
+      279.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000421.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      291.0,
+      17.0,
+      500.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000423.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      50.0,
+      79.0,
+      122.0,
+      266.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      366.0,
+      91.0,
+      461.0,
+      315.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000425.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      0.0,
+      2.0,
+      500.0,
+      333.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000429.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      1.0,
+      248.0,
+      61.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000434.jpg",
+   "width": 480,
+   "height": 383,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      186.0,
+      43.0,
+      291.0,
+      208.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000437.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      323.0,
+      95.0,
+      380.0,
+      231.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      96.0,
+      141.0,
+      139.0,
+      219.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000440.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      36.0,
+      81.0,
+      459.0,
+      305.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000445.jpg",
+   "width": 500,
+   "height": 302,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      37.0,
+      45.0,
+      128.0,
+      154.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      124.0,
+      42.0,
+      188.0,
+      101.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      191.0,
+      47.0,
+      263.0,
+      150.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      333.0,
+      69.0,
+      414.0,
+      157.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000447.jpg",
+   "width": 500,
+   "height": 344,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      34.0,
+      41.0,
+      279.0,
+      184.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000449.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      415.0,
+      60.0,
+      480.0,
+      193.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      294.0,
+      142.0,
+      340.0,
+      196.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      209.0,
+      117.0,
+      306.0,
+      208.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      128.0,
+      93.0,
+      199.0,
+      209.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000453.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      266.0,
+      138.0,
+      305.0,
+      181.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      8.0,
+      120.0,
+      483.0,
+      294.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000455.jpg",
+   "width": 500,
+   "height": 332,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      212.0,
+      34.0,
+      302.0,
+      212.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000456.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "bus",
+     "box": [
+      91.0,
+      42.0,
+      425.0,
+      303.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      120.0,
+      116.0,
+      174.0,
+      160.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000457.jpg",
+   "width": 332,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      0.0,
+      98.0,
+      304.0,
+      500.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000458.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      200.0,
+      38.0,
+      388.0,
+      337.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      0.0,
+      0.0,
+      80.0,
+      348.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      33.0,
+      0.0,
+      120.0,
+      234.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000465.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      0.0,
+      133.0,
+      500.0,
+      316.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000467.jpg",
+   "width": 500,
+   "height": 331,
+   "boxes": [
+    {
+     "cls": "motorcycle",
+     "box": [
+      486.0,
+      130.0,
+      500.0,
+      158.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      369.0,
+      122.0,
+      472.0,
+      176.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      290.0,
+      128.0,
+      349.0,
+      205.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      216.0,
+      147.0,
+      284.0,
+      229.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      188.0,
+      149.0,
+      235.0,
+      215.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      86.0,
+      140.0,
+      168.0,
+      265.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      403.0,
+      71.0,
+      455.0,
+      152.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      294.0,
+      80.0,
+      362.0,
+      186.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      207.0,
+      79.0,
+      288.0,
+      211.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      183.0,
+      78.0,
+      245.0,
+      199.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      88.0,
+      83.0,
+      177.0,
+      233.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000471.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      39.0,
+      70.0,
+      463.0,
+      321.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000479.jpg",
+   "width": 374,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      33.0,
+      1.0,
+      374.0,
+      500.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000485.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      9.0,
+      111.0,
+      475.0,
+      333.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      232.0,
+      85.0,
+      443.0,
+      267.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      93.0,
+      148.0,
+      183.0,
+      242.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000488.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      33.0,
+      101.0,
+      480.0,
+      315.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000490.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      99.0,
+      76.0,
+      184.0,
+      281.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      129.0,
+      73.0,
+      250.0,
+      319.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      251.0,
+      190.0,
+      339.0,
+      284.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      244.0,
+      120.0,
+      500.0,
+      333.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000493.jpg",
+   "width": 500,
+   "height": 341,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      27.0,
+      60.0,
+      158.0,
+      341.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      137.0,
+      82.0,
+      221.0,
+      341.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      209.0,
+      70.0,
+      306.0,
+      341.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      294.0,
+      35.0,
+      400.0,
+      341.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      346.0,
+      24.0,
+      472.0,
+      341.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000497.jpg",
+   "width": 500,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "motorcycle",
+     "box": [
+      5.0,
+      202.0,
+      418.0,
+      472.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      156.0,
+      169.0,
+      298.0,
+      462.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      339.0,
+      177.0,
+      389.0,
+      258.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      398.0,
+      237.0,
+      423.0,
+      305.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      438.0,
+      219.0,
+      468.0,
+      302.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000502.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      0.0,
+      0.0,
+      500.0,
+      357.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000504.jpg",
+   "width": 500,
+   "height": 412,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      35.0,
+      33.0,
+      79.0,
+      123.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      1.0,
+      43.0,
+      36.0,
+      120.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      28.0,
+      41.0,
+      41.0,
+      64.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000505.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      196.0,
+      57.0,
+      398.0,
+      161.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      244.0,
+      78.0,
+      405.0,
+      204.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      157.0,
+      157.0,
+      386.0,
+      287.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000506.jpg",
+   "width": 375,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      271.0,
+      107.0,
+      375.0,
+      500.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      0.0,
+      132.0,
+      167.0,
+      500.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      47.0,
+      3.0,
+      325.0,
+      500.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000507.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      0.0,
+      134.0,
+      500.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      186.0,
+      48.0,
+      295.0,
+      231.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      292.0,
+      90.0,
+      350.0,
+      220.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      283.0,
+      191.0,
+      397.0,
+      284.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      116.0,
+      153.0,
+      164.0,
+      219.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      159.0,
+      166.0,
+      199.0,
+      218.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      60.0,
+      155.0,
+      124.0,
+      263.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      15.0,
+      167.0,
+      78.0,
+      270.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      70.0,
+      100.0,
+      126.0,
+      201.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      408.0,
+      180.0,
+      488.0,
+      284.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      388.0,
+      184.0,
+      412.0,
+      216.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      10.0,
+      130.0,
+      42.0,
+      200.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      1.0,
+      138.0,
+      22.0,
+      174.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      0.0,
+      213.0,
+      18.0,
+      284.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      263.0,
+      157.0,
+      305.0,
+      207.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000512.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "bus",
+     "box": [
+      19.0,
+      78.0,
+      423.0,
+      357.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000517.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      195.0,
+      37.0,
+      358.0,
+      374.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000527.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      383.0,
+      159.0,
+      426.0,
+      238.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      358.0,
+      142.0,
+      401.0,
+      211.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      231.0,
+      155.0,
+      286.0,
+      254.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      153.0,
+      162.0,
+      222.0,
+      261.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      52.0,
+      81.0,
+      86.0,
+      149.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      100.0,
+      124.0,
+      128.0,
+      159.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      128.0,
+      120.0,
+      153.0,
+      159.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      207.0,
+      135.0,
+      238.0,
+      181.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      343.0,
+      131.0,
+      358.0,
+      191.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      326.0,
+      145.0,
+      346.0,
+      186.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      440.0,
+      141.0,
+      460.0,
+      181.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      144.0,
+      207.0,
+      259.0,
+      293.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      218.0,
+      193.0,
+      323.0,
+      263.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      368.0,
+      193.0,
+      452.0,
+      259.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      349.0,
+      169.0,
+      412.0,
+      220.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      491.0,
+      148.0,
+      500.0,
+      170.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      479.0,
+      148.0,
+      493.0,
+      184.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      466.0,
+      145.0,
+      480.0,
+      186.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000532.jpg",
+   "width": 500,
+   "height": 331,
+   "boxes": [
+    {
+     "cls": "motorcycle",
+     "box": [
+      201.0,
+      158.0,
+      357.0,
+      331.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      281.0,
+      122.0,
+      433.0,
+      288.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      184.0,
+      91.0,
+      357.0,
+      316.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      265.0,
+      53.0,
+      417.0,
+      259.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000534.jpg",
+   "width": 484,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      2.0,
+      14.0,
+      463.0,
+      500.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000536.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "bus",
+     "box": [
+      10.0,
+      89.0,
+      481.0,
+      330.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      462.0,
+      206.0,
+      498.0,
+      320.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000538.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      382.0,
+      184.0,
+      401.0,
+      213.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      70.0,
+      127.0,
+      116.0,
+      274.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000539.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      23.0,
+      102.0,
+      347.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000546.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      284.0,
+      55.0,
+      479.0,
+      359.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000547.jpg",
+   "width": 375,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      254.0,
+      231.0,
+      294.0,
+      287.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      198.0,
+      217.0,
+      238.0,
+      263.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      0.0,
+      398.0,
+      49.0,
+      478.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      24.0,
+      361.0,
+      64.0,
+      422.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      31.0,
+      313.0,
+      69.0,
+      373.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      82.0,
+      155.0,
+      121.0,
+      249.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000548.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      15.0,
+      176.0,
+      454.0,
+      319.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000553.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "motorcycle",
+     "box": [
+      39.0,
+      50.0,
+      428.0,
+      349.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000562.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "bicycle",
+     "box": [
+      183.0,
+      187.0,
+      259.0,
+      307.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      193.0,
+      130.0,
+      273.0,
+      291.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000566.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      15.0,
+      28.0,
+      315.0,
+      333.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000567.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "bicycle",
+     "box": [
+      188.0,
+      233.0,
+      294.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      143.0,
+      62.0,
+      312.0,
+      362.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000570.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "motorcycle",
+     "box": [
+      140.0,
+      107.0,
+      470.0,
+      330.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      258.0,
+      45.0,
+      406.0,
+      275.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000572.jpg",
+   "width": 500,
+   "height": 331,
+   "boxes": [
+    {
+     "cls": "bicycle",
+     "box": [
+      0.0,
+      177.0,
+      235.0,
+      331.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "bicycle",
+     "box": [
+      7.0,
+      133.0,
+      226.0,
+      297.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000578.jpg",
+   "width": 375,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      80.0,
+      1.0,
+      317.0,
+      443.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      2.0,
+      1.0,
+      317.0,
+      500.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      340.0,
+      244.0,
+      375.0,
+      432.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000580.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      269.0,
+      144.0,
+      391.0,
+      219.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000584.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "bicycle",
+     "box": [
+      30.0,
+      73.0,
+      369.0,
+      346.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000585.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      1.0,
+      10.0,
+      494.0,
+      332.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      0.0,
+      3.0,
+      173.0,
+      131.0
+     ],
+     "difficult": true
+    }
+   ]
+  },
+  {
+   "file": "000586.jpg",
+   "width": 375,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      165.0,
+      340.0,
+      292.0,
+      444.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      103.0,
+      333.0,
+      141.0,
+      454.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000587.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      280.0,
+      116.0,
+      444.0,
+      266.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      208.0,
+      152.0,
+      328.0,
+      269.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      186.0,
+      167.0,
+      268.0,
+      273.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      22.0,
+      150.0,
+      212.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000593.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      0.0,
+      99.0,
+      21.0,
+      271.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "car",
+     "box": [
+      77.0,
+      73.0,
+      382.0,
+      258.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      237.0,
+      84.0,
+      298.0,
+      116.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "car",
+     "box": [
+      269.0,
+      62.0,
+      500.0,
+      228.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000594.jpg",
+   "width": 500,
+   "height": 321,
+   "boxes": [
+    {
+     "cls": "bicycle",
+     "box": [
+      1.0,
+      123.0,
+      431.0,
+      321.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      157.0,
+      63.0,
+      486.0,
+      317.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000602.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      269.0,
+      104.0,
+      500.0,
+      333.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      24.0,
+      140.0,
+      259.0,
+      331.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000604.jpg",
+   "width": 339,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      106.0,
+      163.0,
+      218.0,
+      386.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000606.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      350.0,
+      70.0,
+      500.0,
+      269.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      150.0,
+      99.0,
+      281.0,
+      233.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      177.0,
+      67.0,
+      210.0,
+      117.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      25.0,
+      100.0,
+      220.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000607.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      235.0,
+      147.0,
+      454.0,
+      305.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      173.0,
+      113.0,
+      275.0,
+      286.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      237.0,
+      99.0,
+      259.0,
+      129.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      74.0,
+      67.0,
+      98.0,
+      122.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      100.0,
+      74.0,
+      135.0,
+      123.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      105.0,
+      48.0,
+      133.0,
+      109.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      0.0,
+      154.0,
+      70.0,
+      305.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000614.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "bicycle",
+     "box": [
+      135.0,
+      99.0,
+      457.0,
+      311.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000615.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      23.0,
+      28.0,
+      157.0,
+      301.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      335.0,
+      36.0,
+      489.0,
+      263.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000616.jpg",
+   "width": 500,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      353.0,
+      149.0,
+      458.0,
+      414.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000617.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      352.0,
+      0.0,
+      500.0,
+      239.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000621.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      256.0,
+      162.0,
+      338.0,
+      311.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      145.0,
+      49.0,
+      245.0,
+      359.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000623.jpg",
+   "width": 320,
+   "height": 212,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      153.0,
+      24.0,
+      196.0,
+      120.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000624.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      316.0,
+      65.0,
+      343.0,
+      101.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      340.0,
+      74.0,
+      360.0,
+      105.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      389.0,
+      60.0,
+      407.0,
+      87.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      386.0,
+      67.0,
+      422.0,
+      134.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      429.0,
+      76.0,
+      459.0,
+      140.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      464.0,
+      60.0,
+      500.0,
+      164.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      2.0,
+      56.0,
+      91.0,
+      265.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      0.0,
+      170.0,
+      78.0,
+      285.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      60.0,
+      52.0,
+      500.0,
+      315.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000629.jpg",
+   "width": 500,
+   "height": 230,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      86.0,
+      99.0,
+      107.0,
+      124.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000630.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "motorcycle",
+     "box": [
+      186.0,
+      161.0,
+      483.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      265.0,
+      157.0,
+      408.0,
+      298.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000634.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      213.0,
+      155.0,
+      231.0,
+      186.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      148.0,
+      195.0,
+      189.0,
+      297.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      230.0,
+      154.0,
+      413.0,
+      227.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000639.jpg",
+   "width": 333,
+   "height": 500,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      5.0,
+      91.0,
+      330.0,
+      500.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000640.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "bicycle",
+     "box": [
+      0.0,
+      53.0,
+      486.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000641.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      137.0,
+      120.0,
+      285.0,
+      299.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000642.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      67.0,
+      12.0,
+      443.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000643.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "motorcycle",
+     "box": [
+      122.0,
+      239.0,
+      295.0,
+      375.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      160.0,
+      111.0,
+      251.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      249.0,
+      156.0,
+      339.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000644.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      218.0,
+      113.0,
+      328.0,
+      213.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000646.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      197.0,
+      24.0,
+      412.0,
+      102.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      393.0,
+      44.0,
+      500.0,
+      236.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      1.0,
+      31.0,
+      78.0,
+      231.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      57.0,
+      37.0,
+      449.0,
+      370.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000649.jpg",
+   "width": 500,
+   "height": 374,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      15.0,
+      199.0,
+      253.0,
+      339.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      336.0,
+      166.0,
+      368.0,
+      212.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000652.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      124.0,
+      17.0,
+      392.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      39.0,
+      63.0,
+      202.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000655.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      198.0,
+      80.0,
+      359.0,
+      296.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "motorcycle",
+     "box": [
+      99.0,
+      119.0,
+      426.0,
+      315.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000662.jpg",
+   "width": 500,
+   "height": 246,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      3.0,
+      68.0,
+      432.0,
+      197.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000664.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      50.0,
+      1.0,
+      325.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000666.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      485.0,
+      150.0,
+      500.0,
+      238.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      295.0,
+      175.0,
+      382.0,
+      322.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      32.0,
+      152.0,
+      88.0,
+      333.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000669.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      295.0,
+      197.0,
+      410.0,
+      245.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      276.0,
+      203.0,
+      316.0,
+      231.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "car",
+     "box": [
+      408.0,
+      201.0,
+      500.0,
+      333.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000670.jpg",
+   "width": 500,
+   "height": 375,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      188.0,
+      45.0,
+      500.0,
+      375.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      1.0,
+      60.0,
+      202.0,
+      375.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000679.jpg",
+   "width": 500,
+   "height": 298,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      101.0,
+      116.0,
+      458.0,
+      280.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000683.jpg",
+   "width": 500,
+   "height": 333,
+   "boxes": [
+    {
+     "cls": "person",
+     "box": [
+      123.0,
+      1.0,
+      284.0,
+      333.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      283.0,
+      47.0,
+      500.0,
+      333.0
+     ],
+     "difficult": false
+    }
+   ]
+  },
+  {
+   "file": "000687.jpg",
+   "width": 500,
+   "height": 338,
+   "boxes": [
+    {
+     "cls": "car",
+     "box": [
+      368.0,
+      33.0,
+      490.0,
+      87.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "car",
+     "box": [
+      308.0,
+      55.0,
+      489.0,
+      200.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      245.0,
+      32.0,
+      321.0,
+      74.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "car",
+     "box": [
+      184.0,
+      39.0,
+      228.0,
+      63.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "car",
+     "box": [
+      175.0,
+      42.0,
+      188.0,
+      61.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "car",
+     "box": [
+      91.0,
+      33.0,
+      140.0,
+      62.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "car",
+     "box": [
+      19.0,
+      39.0,
+      66.0,
+      62.0
+     ],
+     "difficult": true
+    },
+    {
+     "cls": "person",
+     "box": [
+      101.0,
+      9.0,
+      141.0,
+      68.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      156.0,
+      19.0,
+      176.0,
+      73.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      60.0,
+      14.0,
+      100.0,
+      122.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "person",
+     "box": [
+      185.0,
+      35.0,
+      293.0,
+      133.0
+     ],
+     "difficult": false
+    },
+    {
+     "cls": "car",
+     "box": [
+      26.0,
+      65.0,
+      481.0,
+      308.0
+     ],
+     "difficult": false
+    }
+   ]
+  }
+ ]
+}
