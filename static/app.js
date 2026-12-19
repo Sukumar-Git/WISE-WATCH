@@ -1224,7 +1224,7 @@
     try {
       const me = await api("/api/me");
       const name = me.user || "admin";
-      $("#userName").textContent = name;
+      $("#userName").textContent = `${name} (${me.role || "admin"})`;
       $("#userAvatar").textContent = name.slice(0, 1).toUpperCase();
       if (!me.login) {
         $("#userText").textContent = "Login is switched off in config.yaml, so anyone who can open this page can see your cameras.";
@@ -1238,7 +1238,7 @@
           toast("You are on the starting password", "Change WISEWATCH_PASSWORD in the .env file before anyone else can reach this page.", { sev: "amber", ms: 9000 });
         }
       } else {
-        $("#userText").textContent = "To change your login, edit WISEWATCH_USERNAME and WISEWATCH_PASSWORD in the .env file.";
+        $("#userText").textContent = "To change your login, edit WISEWATCH_USERNAME and WISEWATCH_PASSWORD in the .env file. To give someone a view-only login, set WISEWATCH_VIEWER_PASSWORD there.";
       }
     } catch (e) { /* the 401 path already sends you to the login page */ }
   }
