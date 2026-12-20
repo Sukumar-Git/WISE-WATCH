@@ -120,15 +120,15 @@ class Auth:
 
         self.username = username or sec("WISEWATCH_USERNAME") or DEFAULT_USER
         admin_pw = password or sec("WISEWATCH_PASSWORD")
-        admin_hash = password_hash or sec("WISEWATCH_PASSWORD_HASH")
+        admin_hash = password_hash or ("" if password else sec("WISEWATCH_PASSWORD_HASH"))
         # (role, name, plain password, ready-made hash): the plain text lives only inside this constructor
         wanted = [(ADMIN, self.username, admin_pw, admin_hash)]
-        if not admin_pw and not is_hash(admin_hash):
+        if not admin_pw and not admin_hash:
             wanted[0] = (ADMIN, self.username, DEFAULT_PASSWORD, "")
         wanted.append((SUPERVISOR,
                        supervisor_username or sec("WISEWATCH_SUPERVISOR_USERNAME") or DEFAULT_SUPERVISOR,
                        supervisor_password or sec("WISEWATCH_SUPERVISOR_PASSWORD"),
-                       supervisor_hash or sec("WISEWATCH_SUPERVISOR_PASSWORD_HASH")))
+                       supervisor_hash or ("" if supervisor_password else sec("WISEWATCH_SUPERVISOR_PASSWORD_HASH"))))
         op_pw = (operator_password or viewer_password or sec("WISEWATCH_OPERATOR_PASSWORD")
                  or sec("WISEWATCH_VIEWER_PASSWORD"))
         legacy = bool(viewer_password or sec("WISEWATCH_VIEWER_PASSWORD")) and not (
@@ -136,19 +136,22 @@ class Auth:
         wanted.append((OPERATOR,
                        operator_username or viewer_username or sec("WISEWATCH_OPERATOR_USERNAME")
                        or sec("WISEWATCH_VIEWER_USERNAME") or ("viewer" if legacy else DEFAULT_OPERATOR),
-                       op_pw, operator_hash or sec("WISEWATCH_OPERATOR_PASSWORD_HASH")))
+                       op_pw, operator_hash or ("" if operator_password or viewer_password
+                                               else sec("WISEWATCH_OPERATOR_PASSWORD_HASH"))))
         # lower-case name -> User. At most three entries, so every lookup is O(1). A cookie names its user, role
         # and password fingerprint, and all three must still match this table: changing .env ends old logins.
         self.users: dict[str, User] = {}
         self.clashes: list[str] = []          # roles switched off because their name is already taken by a higher role
         self.default_password = False
         for role, name, plain, ready in wanted:
-            if plain:
-                stored, fp = hash_password(plain), self._fingerprint(plain)
-                is_default = plain == DEFAULT_PASSWORD
-            elif is_hash(ready):
+            if ready and not is_hash(ready):     # never fall back to another password behind the owner's back
+                raise ValueError(f"The password hash for the {role} login is damaged. Make a new one: python -m app.hashpw")
+            if ready:                            # a ready-made hash wins over a plain password
                 stored, fp = ready, self._fingerprint(ready)
                 is_default = role == ADMIN and verify_password(DEFAULT_PASSWORD, ready)
+            elif plain:
+                stored, fp = hash_password(plain), self._fingerprint(plain)
+                is_default = plain == DEFAULT_PASSWORD
             else:
                 continue                      # no password for this role: no login for it
             if name.lower() in self.users:

@@ -97,10 +97,13 @@ class Clip:
             loader = getattr(torch.jit, "_serialization").load
             m = loader(str(self.path), map_location="cpu").float().eval()
             self.model = m
-            try:  # one throw-away run, so the first real question is not the slow one
+            try:  # throw-away runs, so the first real question is not the slow one. TorchScript optimises itself during
+                # the first runs of each input shape, and a question is always 3 sentences (see Embedder.ask)
                 from .cliptok import tokenize
                 with self._lock, torch.inference_mode():
-                    m(torch.from_numpy(tokenize(["warm up"])))
+                    words = torch.from_numpy(tokenize(["warm up", "a CCTV photo of warm up", "a security camera picture of warm up"]))
+                    for _ in range(3):
+                        m(words)
                     m.encode_image(torch.zeros(1, 3, 224, 224))
             except Exception:
                 log.debug("CLIP warm-up skipped", exc_info=True)
@@ -251,6 +254,7 @@ class Embedder:
             e = best.get(t["track_uid"], (None, {"id": None, "ts": None, "snapshot": None, "x": None}))[1]
             rows.append({**t, **{k: e.get(k) for k in ("id", "ts", "snapshot", "x", "y", "w", "h")}})
         if not rows:
+            self._matrix()      # all caught up: add the new pictures to the search table now, not during the next question
             return 0
         todo = {}
         for ev in rows:

@@ -97,8 +97,17 @@ def test_main_user_flow(page, tmp_path):
     expect(page.get_by_text("not right")).to_be_visible()
     sign_in(page, PASSWORD)
 
+    # a first visit starts the tour: at most 5 steps, and then it stays away
+    tour, steps = page.locator(".tour"), 0
+    expect(tour).to_be_visible()
+    while tour.count() and steps < 6:
+        page.locator(".tour-actions button").last.click()
+        steps += 1
+    assert 1 <= steps <= 5 and tour.count() == 0
+
     # 2. the dashboard, with both cameras
     expect(page.locator("#tab-overview")).to_be_visible()
+    page.click("#tab-overview")          # the tour leaves you on the view it showed last
     expect(page.locator("#panel-overview").get_by_text("Courtyard Camera").first).to_be_visible()
 
     # 3. search in plain words and open the first sighting
@@ -121,6 +130,15 @@ def test_main_user_flow(page, tmp_path):
     expect(page.locator("#r1Results li").first).to_be_visible()
     recordings = {t.strip() for t in page.locator("#r1Results li").all_inner_texts()}
     assert any("courtyard.mp4" in t for t in recordings)
+
+    # a result jumps to its moment, and the clip around it (10 s each side) is saved as a real file
+    page.locator("#r1Results li").first.click()
+    expect(page.locator("#r1Results li").first).to_have_class(re.compile("sel"))
+    with page.expect_download(timeout=90_000) as d:
+        page.locator("#r1Results li button").first.click()
+    clip = tmp_path / "clip"
+    d.value.save_as(clip)
+    assert re.search(r"\.(mp4|webm)$", d.value.suggested_filename) and clip.stat().st_size > 20_000
 
     # 5. a second visit reuses the saved index (IndexedDB): nothing is indexed again
     page.reload()

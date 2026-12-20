@@ -18,10 +18,16 @@ Everything runs on your computer. No account, no cloud, nothing is uploaded anyw
 |---|---|---|
 | Windows | `.\start.bat` (or double-click it) | http://127.0.0.1:8000 (opens by itself) |
 | Mac or Linux | `./start.sh` | http://127.0.0.1:8000 (opens by itself) |
-| Docker, on any system | `docker compose up` | http://127.0.0.1:8000 |
+| Docker on Windows | `.\docker-start.bat` (or double-click it) | the page opens by itself |
+| Docker on Mac or Linux | `./docker-start.sh` | the address it prints |
 
-Sign in with `admin` / `wisewatch` (change it: see [Environment variables](#environment-variables)). Docker needs no Python and no other setup: the first start builds the
-image (several minutes), later starts take seconds. Your data stays in Docker volumes; `docker compose down -v` deletes it.
+With `start.bat` or `start.sh`, sign in with `admin` / `wisewatch` (change it: see [Environment variables](#environment-variables)).
+
+**Docker** needs no Python and no other setup. The Docker start script makes the `.env` file, puts a random admin password in
+it if it is empty or still the built-in one (Docker refuses that one), builds the image, starts it and waits until it answers.
+Sign in as `admin` with the `WISEWATCH_PASSWORD` you find in `.env`. The first start takes several minutes, later ones seconds.
+On Windows it picks the next free port if 8000 is in use. Stop it with `docker-start.bat stop` or `./docker-start.sh stop`.
+Your data stays in Docker volumes; `docker compose down -v` deletes it. With your own `.env` ready, plain `docker compose up` works too.
 A container cannot see a USB webcam by itself, but `rtsp://` cameras and the browser's own webcam view work.
 
 Other commands: [tests](#tests-one-command) and the [performance check](#performance-check).
@@ -233,7 +239,7 @@ One more view under **Phase 2**: **Alerts & reports** (key **0**). It turns a li
 | 10 minutes of video at 1 fps in under 2 minutes | `scripts/perf.py` | [performance check](#performance-check) |
 | Tests, 60% or more, one command | `test.bat`, `./test.sh` | the command itself |
 | End-to-end flow | `tests/test_browser_flow.py`, `tests/test_e2e.py` | the command itself |
-| One-command setup, README | `start.bat`, `./start.sh`, `docker compose up` | this file |
+| One-command setup, README | `start.bat`, `./start.sh`, `docker-start.bat`, `./docker-start.sh` | this file |
 
 ---
 

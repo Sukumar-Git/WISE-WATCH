@@ -291,9 +291,13 @@ function recordClip(seconds, tag) {
 // ---------------------------------------------------------------- alerts
 function beep() {
   try {
-    const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
-    o.type = "square"; o.frequency.value = 880; g.gain.value = 0.06; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 0.18);
-    setTimeout(() => a.close(), 400);
+    const a = new (window.AudioContext || window.webkitAudioContext)(), g = a.createGain();
+    g.gain.value = 0.08; g.connect(a.destination);
+    [880, 660, 880].forEach((hz, i) => {      // three tones: the same "red alert" sound as the rest of the dashboard
+      const o = a.createOscillator(); o.type = "square"; o.frequency.value = hz; o.connect(g);
+      o.start(a.currentTime + i * 0.2); o.stop(a.currentTime + i * 0.2 + 0.17);
+    });
+    setTimeout(() => a.close(), 900);
   } catch { /* no audio */ }
 }
 
