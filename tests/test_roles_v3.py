@@ -329,3 +329,13 @@ def test_supervisor_and_operator_never_see_camera_error_text_or_the_public_addre
     for user, pw in (("lead", "lead-pass-1"), ("guard", "guard-pass-1")):
         st = sign_in(user, pw).get("/api/status").json()
         assert all("error" not in c and "problem" in c for c in st["cameras"]) and st["public_url"] == ""
+
+
+def test_a_hash_in_env_wins_over_a_plain_password_and_a_damaged_one_stops_the_start(tmp_path, monkeypatch):
+    monkeypatch.setenv("WISEWATCH_PASSWORD", "the-plain-one")
+    monkeypatch.setenv("WISEWATCH_PASSWORD_HASH", hash_password("the-hashed-one"))
+    a = Auth(username="boss", key_path=tmp_path / "k")
+    assert a.authenticate("boss", "the-hashed-one") and not a.authenticate("boss", "the-plain-one")
+    monkeypatch.setenv("WISEWATCH_PASSWORD_HASH", "pbkdf2_sha256:cut-off")
+    with pytest.raises(ValueError, match="damaged"):      # never a silent fall back to the starting password
+        Auth(username="boss", key_path=tmp_path / "k")
