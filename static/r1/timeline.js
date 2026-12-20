@@ -51,7 +51,7 @@ export class Timeline {
     const g = this.ctx; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     g.font = "12px Inter, system-ui, sans-serif"; g.textBaseline = "middle";
     if (!this.view) {
-      g.fillStyle = COL.muted; g.fillText("Recordings appear here once they are indexed.", 12, H / 2); return;
+      g.fillStyle = COL.muted; g.fillText((window.I18N ? window.I18N.t("Recordings appear here once they are indexed.") : "Recordings appear here once they are indexed."), 12, H / 2); return;
     }
     // axis + grid
     const span = this.view[1] - this.view[0];

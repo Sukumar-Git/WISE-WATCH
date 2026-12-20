@@ -215,75 +215,53 @@ def cookie_for(gate, user, pw):
     return cookie_of(h)
 
 
-VIEWER_OK = ["/", "/api/me", "/api/live", "/api/live/feed", "/api/cameras/cam1/stream",
-             "/snapshots/cam1/a.jpg", "/snapshots/cam2/sub/a.jpg", "/static/style.css"]
-VIEWER_NO = ["/api/status", "/api/overview", "/api/events", "/api/events/1", "/api/search", "/api/unusual",
-             "/api/watches", "/api/alerts", "/api/report/latest", "/api/follow/1", "/api/people", "/api/videos",
-             "/api/p2/ask", "/api/p2/metrics", "/api/r1/index", "/api/r1/samples/main_gate.mp4",
-             "/media/cam1", "/api/parse", "/api/cameras", "/api/cameras/cam1", "/api/cameras//stream",
-             "/api/cameras/cam1/stream/x", "/api/cameras/cam1/frame.jpg", "/snapshots/sample/cam1/a.jpg", "/snapshots/up1/a.jpg",
-             "/snapshots/", "/snapshots/cam1", "/snapshots/cam1/", "/snapshots//cam1/a.jpg", "/snapshots/nope/a.jpg", "/api/cameras/cam1/other", "/api/live/feed/x", "/index.html", "//api/live"]
-VIEWER_WRITES = [("POST", "/api/watches"), ("PATCH", "/api/watches/1"), ("DELETE", "/api/watches/1"),
-                 ("POST", "/api/videos"), ("DELETE", "/api/videos/up1"), ("POST", "/api/demo/rebuild"),
-                 ("DELETE", "/api/demo"), ("POST", "/api/report/run"), ("POST", "/api/alerts/test"),
-                 ("POST", "/api/look-closer"), ("PUT", "/api/r1/index/k"), ("POST", "/api/p2/speed"),
-                 ("POST", "/api/p2/accuracy/run"), ("POST", "/api/p2/clip/start"),
-                 ("POST", "/api/live"), ("DELETE", "/api/cameras/cam1/stream")]
-
-
-def test_viewer_login_is_off_without_a_password(auth):
-    assert not auth.viewer_enabled
-    assert auth.authenticate("viewer", "") is None
-    assert auth.authenticate("admin", "s3cret-pass") == ("admin", "admin")
-
-
-def test_viewer_name_cannot_take_over_the_admin_name(tmp_path):
-    clash = Auth(username="admin", password="a-pass", viewer_username="ADMIN", viewer_password="v-pass",
-                 key_path=tmp_path / "k")
-    assert clash.viewer_clash and not clash.viewer_enabled
-    assert clash.authenticate("admin", "v-pass") is None
-
-
-def test_each_login_gets_its_own_role(duo_gate, duo):
-    assert duo.authenticate("admin", "s3cret-pass") == ("admin", "admin")
-    assert duo.authenticate("GUARD", "look-only") == ("guard", "viewer")
-    assert duo.authenticate("guard", "s3cret-pass") is None       # the admin password does not open the viewer
-    assert duo.authenticate("admin", "look-only") is None         # and the viewer password does not open admin
-    status, h, body = login(duo_gate, user="guard", pw="look-only")
-    assert status == 200 and json.loads(body)["role"] == "viewer" and json.loads(body)["next"] == "/"
-    me = json.loads(call(duo_gate, "/api/me", headers={"cookie": cookie_of(h)})[2])
-    assert me["user"] == "guard" and me["role"] == "viewer" and me["default_password"] is False
-    me = json.loads(call(duo_gate, "/api/me", headers={"cookie": cookie_for(duo_gate, "admin", "s3cret-pass")})[2])
-    assert me["role"] == "admin"
+# the user login (role "operator") works the dashboard; these are the admin-only parts
+VIEWER_OK = ["/", "/api/me", "/api/live", "/api/live/feed", "/api/status", "/api/overview", "/api/events", "/api/events/1",
+             "/api/search", "/api/parse", "/api/unusual", "/api/watches", "/api/alerts", "/api/report/latest", "/api/reports",
+             "/api/follow/1", "/api/people", "/api/follow-examples", "/api/videos", "/api/r1/index", "/api/r1/index/k",
+             "/api/r1/samples/main_gate.mp4", "/media/cam1", "/api/cameras/cam1/stream", "/api/cameras/cam1/frame.jpg",
+             "/snapshots/cam1/a.jpg", "/snapshots/cam2/sub/a.jpg", "/snapshots/sample/cam1/a.jpg", "/snapshots/up1/a.jpg",
+             "/static/style.css"]
+VIEWER_NO = ["/api/protection", "/api/cameras", "/api/cameras/cam1", "/api/cameras//stream", "/api/cameras/cam1/stream/x",
+             "/api/cameras/cam1/other", "/api/live/feed/x", "/index.html", "//api/live", "/api/demo", "/api/alerts/test",
+             "/api/p2/clip/start", "/api/report/run", "/snapshots", "/api/watches/",
+             # Ask & metrics (phase 2, CLIP) is for admins only
+             "/api/p2/status", "/api/p2/ask", "/api/p2/people", "/api/p2/reid/t1", "/api/p2/metrics"]
+VIEWER_WRITES_OK = [("POST", "/api/look-closer"), ("POST", "/api/watches"), ("POST", "/api/watches/preview"),
+                    ("POST", "/api/videos"), ("PATCH", "/api/watches/1"), ("DELETE", "/api/watches/1"),
+                    ("DELETE", "/api/videos/up1"), ("PUT", "/api/r1/index/k")]
+VIEWER_WRITES = [("POST", "/api/demo/rebuild"), ("DELETE", "/api/demo"), ("POST", "/api/report/run"),
+                 ("POST", "/api/alerts/test"), ("POST", "/api/p2/speed"), ("POST", "/api/p2/accuracy/run"),
+                 ("POST", "/api/p2/clip/start"), ("POST", "/api/live"), ("DELETE", "/api/cameras/cam1/stream"),
+                 ("PATCH", "/api/watches/"), ("DELETE", "/api/watches"), ("PUT", "/api/r1/index"), ("POST", "/api/watches/1")]
 
 
 def test_admin_reaches_everything(duo_gate):
     c = cookie_for(duo_gate, "admin", "s3cret-pass")
-    for path in VIEWER_OK + VIEWER_NO + ["/api/status", "/api/watches"]:
-        if path in ("/", "/api/me") or path.endswith(("/", "/cam1", "/cam1/stream/x", "/stream/x")) or "//" in path:
+    for path in VIEWER_OK + ["/api/protection", "/api/alerts/test", "/api/p2/clip/start"]:
+        if path in ("/", "/api/me"):
             continue
         assert call(duo_gate, path, headers={"cookie": c})[0] == 200, path
-    for method, path in VIEWER_WRITES:
+    for method, path in VIEWER_WRITES + VIEWER_WRITES_OK:
         assert call(duo_gate, path, method, b"{}", {"cookie": c})[0] == 200, (method, path)
     assert call(duo_gate, "/", headers={"cookie": c})[2] == b"inside"     # the full dashboard
 
 
-def test_viewer_gets_only_the_live_views(duo_gate):
+def test_user_works_the_dashboard_but_not_the_admin_parts(duo_gate):
     c = cookie_for(duo_gate, "guard", "look-only")
     for path in VIEWER_OK:
-        if path in ("/", "/api/me"):
-            continue
         assert call(duo_gate, path, headers={"cookie": c})[0] == 200, path
-    # "/" is the small viewer page, not the dashboard
-    status, h, body = call(duo_gate, "/", headers={"cookie": c, "accept": "text/html"})
-    assert status == 200 and b"viewer.js" in body and b"inside" != body
-    assert b"app.js" not in body
+    # "/" is the same full dashboard as the admin's (the page hides the admin-only buttons, the server refuses the calls)
+    assert call(duo_gate, "/", headers={"cookie": c, "accept": "text/html"})[2] == b"inside"
     for path in VIEWER_NO:
         status, _, body = call(duo_gate, path, headers={"cookie": c})
         assert status == 403, path
-        assert b"watch the live cameras" in body
+        assert b"may not do this" in body
+    hdr = {"cookie": c, "content-type": "application/json"}
+    for method, path in VIEWER_WRITES_OK:
+        assert call(duo_gate, path, method, b"{}", hdr)[0] == 200, (method, path)
     for method, path in VIEWER_WRITES:
-        assert call(duo_gate, path, method, b"{}", {"cookie": c, "content-type": "application/json"})[0] == 403, (method, path)
+        assert call(duo_gate, path, method, b"{}", hdr)[0] == 403, (method, path)
 
 
 def test_viewer_websocket_is_allowed_and_sees_its_role(duo_gate):
@@ -299,13 +277,13 @@ def test_viewer_cannot_use_a_cookie_to_become_admin(duo_gate, duo):
     forged = base64.urlsafe_b64encode(json.dumps({"u": "admin", "exp": int(time.time()) + 999}).encode()).decode().rstrip("=")
     assert call(duo_gate, "/api/status", headers={"cookie": f"{COOKIE}={forged}.{sig}"})[0] == 401   # signature fails
     # a real cookie for the viewer name can never be read as admin: the role comes from the user table
-    assert duo.read_session(c.split("=", 1)[1]) == ("guard", "viewer")
+    assert duo.read_session(c.split("=", 1)[1]) == ("guard", "operator")
 
 
 def test_role_changes_in_env_apply_to_old_cookies(tmp_path):
     a = Auth(username="admin", password="a", viewer_username="guard", viewer_password="v", secret=b"k" * 32)
     token, _ = a.make_token(user="guard")
-    assert a.read_session(token) == ("guard", "viewer")
+    assert a.read_session(token) == ("guard", "operator")
     b = Auth(username="admin", password="a", secret=b"k" * 32)      # the viewer login was removed from .env
     assert b.read_session(token) is None
     c = Auth(username="guard", password="a", secret=b"k" * 32)      # or the name became the admin: NOT promoted
@@ -345,9 +323,10 @@ def test_signature_cache_is_bounded_and_respects_expiry(auth):
 def test_viewer_may_is_a_plain_allow_list(duo_gate):
     may = duo_gate.viewer_may
     assert may("GET", "/api/cameras/cam-1/stream") and may("HEAD", "/api/live") and may("GET", "/snapshots/cam1/x.jpg")
+    assert may("GET", "/snapshots/sample/cam1/x.jpg") and may("POST", "/api/watches") and may("DELETE", "/api/videos/up1")
     assert not may("POST", "/api/live") and not may("GET", "/api/cameras/cam1/stream/") and not may("GET", "/api/cameras/")
-    assert not may("OPTIONS", "/api/live") and not may("GET", "/snapshots/sample/cam1/x.jpg")
-    assert not LoginGate(inner_app, lambda: None, ROOT / "static" / "login.html").viewer_may("GET", "/snapshots/cam1/x.jpg")
+    assert not may("OPTIONS", "/api/live") and not may("POST", "/api/demo/rebuild") and not may("GET", "/api/protection")
+    assert not may("DELETE", "/api/watches/") and not may("PATCH", "/api/videos/up1") and not may("PUT", "/api/watches/1")
 
 
 def test_viewer_websocket_to_other_paths_is_closed(duo_gate):
@@ -355,9 +334,9 @@ def test_viewer_websocket_to_other_paths_is_closed(duo_gate):
     assert call(duo_gate, "/api/cameras/x/stream", kind="websocket", headers={"cookie": c}) == {"type": "websocket.close", "code": 1008}
 
 
-def test_viewer_login_next_is_always_the_viewer_page(duo_gate):
+def test_signed_in_user_is_sent_home_not_to_the_login_page(duo_gate):
     body = b"username=guard&password=look-only&next=%2F%23watch"
     status, h, _ = call(duo_gate, "/login", "POST", body, {"content-type": "application/x-www-form-urlencoded"})
-    assert status == 303 and h["location"] == ["/"]
+    assert status == 303 and h["location"] == ["/#watch"]       # a user lands where they asked, like an admin
     c = cookie_of(h)
     assert call(duo_gate, "/login", headers={"cookie": c}, query=b"next=%2Fapi%2Fstatus")[1]["location"] == ["/"]

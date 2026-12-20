@@ -81,7 +81,7 @@ def test_search_table_adds_new_rows_without_rebuilding(tmp_path):
 
 # ---------------------------------------------------------------- theme
 def test_every_page_loads_the_theme_script_before_the_styles_paint():
-    for page in ("index.html", "login.html", "viewer.html"):
+    for page in ("index.html", "login.html"):
         html = (STATIC / page).read_text(encoding="utf-8")
         assert '<script src="/static/boot.js"></script>' in html, page
 
@@ -178,3 +178,23 @@ def test_tour_has_at_most_five_steps_can_be_replayed_and_is_translated():
             assert f'"{title}":' in d and f'"{body}":' in d, (lang, title)
         for word in ("Next", "Back", "Skip", "Done", "Step {n} of {total}", "Replay the tour"):
             assert f'"{word}":' in d, (lang, word)
+
+
+def test_static_files_are_revalidated_so_updates_show_at_once():
+    from fastapi.testclient import TestClient
+    from app import main
+    r = TestClient(main.app).get("/static/boot.js")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+
+
+# ---------------------------------------------------------------- the user's dashboard
+def test_overview_tells_users_about_videos_and_hides_ask_from_them():
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    assert 'id="ovVideoList"' in html and 'id="ovAddVideo"' in html          # videos and "Add a video" on the Overview
+    assert re.search(r'id="tab-ask"[^>]*data-sup', html)                     # the Ask & metrics menu item is for supervisors and admins
+    assert re.search(r'id="tab-audit"[^>]*data-admin', html)                 # the audit log is admin-only
+    js = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert 'TABS.splice(at, 1)' in js                                        # and out of the keys and the Ctrl K list
+    css = (STATIC / "access.css").read_text(encoding="utf-8")
+    assert 'html:not([data-role="admin"]) [data-admin]' in css
+    assert '[data-role="supervisor"]) [data-sup]' in css

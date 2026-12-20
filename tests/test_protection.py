@@ -97,7 +97,8 @@ def test_frame_is_stamped_for_whoever_asks_and_not_cached(app_client):
     r = admin.get("/api/cameras/cam1/frame.jpg")
     assert r.status_code == 200 and "no-store" in r.headers["cache-control"]
     assert np.abs(decode(r.content).astype(int) - raw).mean() > 0.5
-    assert guard.get("/api/cameras/cam1/frame.jpg").status_code == 403    # viewers get the stream, not single frames
+    g = guard.get("/api/cameras/cam1/frame.jpg")                           # users get single frames too, stamped with their own name
+    assert g.status_code == 200 and np.abs(decode(g.content).astype(int) - raw).mean() > 0.5 and g.content != r.content
 
 
 def test_stream_is_stamped_logged_and_counted(app_client):
@@ -122,7 +123,7 @@ def test_stream_is_stamped_logged_and_counted(app_client):
     entries = main.S.protect.recent()
     assert entries[0]["user"] == "guard" and entries[0]["kind"] == "stream" and entries[0]["target"] == "cam1"
     line = json.loads((app_client / "access_log.jsonl").read_text().splitlines()[-1])
-    assert line["user"] == "guard" and line["role"] == "viewer"
+    assert line["user"] == "guard" and line["role"] == "operator"
 
 
 def test_one_login_cannot_open_more_streams_than_the_limit(app_client):
@@ -141,13 +142,13 @@ def test_one_login_cannot_open_more_streams_than_the_limit(app_client):
 def test_repeat_opens_of_one_camera_are_one_log_line(app_client):
     p = main.S.protect
     for _ in range(5):
-        p.log("guard", "viewer", "stream", "cam1")
-    p.log("guard", "viewer", "stream", "cam2")
+        p.log("guard", "operator", "stream", "cam1")
+    p.log("guard", "operator", "stream", "cam2")
     assert [e["target"] for e in p.recent()] == ["cam2", "cam1"]
 
 
 # ---------------------------------------------------------------- recordings
-def test_recording_is_logged_sent_without_caching_and_closed_to_viewers(app_client):
+def test_recording_is_logged_sent_without_caching_and_open_to_users_under_their_name(app_client):
     s = main.S.settings
     cam = s.camera("cam1")
     assert cam.is_file
@@ -158,12 +159,14 @@ def test_recording_is_logged_sent_without_caching_and_closed_to_viewers(app_clie
     assert r.headers["content-disposition"] == "inline"
     e = main.S.protect.recent()[0]
     assert e["kind"] == "recording" and e["user"] == "boss" and e["target"] == "cam1"
-    assert guard.get("/media/cam1").status_code == 403
+    assert guard.get("/media/cam1").status_code in (200, 206)             # users may watch recordings; it is logged
+    e = main.S.protect.recent()[0]
+    assert e["kind"] == "recording" and e["user"] == "guard" and e["role"] == "operator"
 
 
 def test_only_admins_can_read_the_access_list(app_client):
     admin, guard = signed_in("boss", "boss-pass-1"), signed_in("guard", "guard-pass-1")
-    main.S.protect.log("guard", "viewer", "stream", "cam1", "10.0.0.5")
+    main.S.protect.log("guard", "operator", "stream", "cam1", "10.0.0.5")
     body = admin.get("/api/protection").json()
     assert body["watermark"] is True and body["recent"][0]["ip"] == "10.0.0.5"
     assert guard.get("/api/protection").status_code == 403
@@ -176,7 +179,7 @@ def test_log_file_is_bounded_and_a_dead_disk_never_breaks_streaming(tmp_path):
     old, mod.MAX_LOG_BYTES = mod.MAX_LOG_BYTES, 2000
     try:
         for i in range(200):
-            p.log(f"u{i}", "viewer", "stream", "cam1")
+            p.log(f"u{i}", "operator", "stream", "cam1")
         assert (tmp_path / "log.jsonl").stat().st_size < 4000
     finally:
         mod.MAX_LOG_BYTES = old

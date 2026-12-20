@@ -171,12 +171,15 @@ def test_index_is_saved_listed_and_checked(client):
     assert client.get("/api/r1/samples/secret.mp4").status_code == 404
 
 
-def test_a_viewer_gets_403_on_every_phase_2_call(client):
+def test_ask_and_metrics_is_for_admins_only(client):
     v = TestClient(main.app)
     assert v.post("/login", json={"username": "guard", "password": "guard-pass-1"}).status_code == 200
-    for path in ("/api/p2/ask?q=car", "/api/p2/people", "/api/p2/metrics", "/api/r1/index", "/api/r1/samples/main_gate.mp4"):
+    for path in ("/api/p2/ask?q=car", "/api/p2/people", "/api/p2/metrics", "/api/p2/status", "/api/p2/reid/x"):
         assert v.get(path).status_code == 403, path
-    assert v.post("/api/p2/accuracy/run").status_code == 403
+    for path in ("/api/r1/index", "/api/r1/samples/main_gate.mp4"):      # the Timeline (R1) stays open to users
+        assert v.get(path).status_code == 200, path
+    for path in ("/api/p2/accuracy/run", "/api/p2/speed", "/api/p2/clip/start"):
+        assert v.post(path, json={}).status_code == 403, path
     assert TestClient(main.app).get("/api/p2/people").status_code == 401
 
 

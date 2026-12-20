@@ -10,8 +10,8 @@
   <meta name="site-kind" content="software">
   <link rel="icon" href="/static/img/favicon.png" type="image/png">
   <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css?v=theme4">
-  <link rel="stylesheet" href="/static/access.css?v=theme4">
+  <link rel="stylesheet" href="/static/style.css?v=theme5">
+  <link rel="stylesheet" href="/static/access.css?v=theme5">
   <script src="/static/boot.js"></script>
   <script>try { if (localStorage.getItem("ww-side") === "slim") document.documentElement.classList.add("slim"); } catch (e) {}</script>
 </head>
@@ -21,7 +21,7 @@
   <!-- ============ sidebar ============ -->
   <aside class="side" id="side" aria-label="Main menu">
     <div class="side-top">
-      <a class="brand" href="#overview" data-go="overview" aria-label="WiseWatch overview">
+      <a class="brand" href="/#overview" data-go="overview" aria-label="WiseWatch overview">
         <img class="mark" src="/static/img/wisewatch-mark-sm.png" width="36" height="19" alt="" decoding="async">
         <span class="brand-name">WiseWatch</span>
       </a>
@@ -66,7 +66,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18"/><circle cx="8" cy="7" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="11" cy="17" r="1.6"/></svg>
         <span class="tab-text">Timeline</span><kbd>8</kbd>
       </button>
-      <button class="tab" role="tab" id="tab-ask" aria-controls="panel-ask" data-tab="ask" data-key="9">
+      <button class="tab" role="tab" id="tab-ask" aria-controls="panel-ask" data-tab="ask" data-key="9" data-sup>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H9l-5 4v-14Z"/><path d="M8.5 10.5h7"/></svg>
         <span class="tab-text">Ask &amp; metrics</span><kbd>9</kbd>
       </button>
@@ -74,10 +74,14 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 19.5h18.4L12 3Z"/><path d="M12 10v4.5M12 17.2v.1"/></svg>
         <span class="tab-text">Alerts &amp; reports</span><kbd>0</kbd>
       </button>
+      <button class="tab" role="tab" id="tab-audit" aria-controls="panel-audit" data-tab="audit" data-admin>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.4 3.1 8.2 7.5 9.5 4.4-1.3 7.5-5.1 7.5-9.5V6L12 3Z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>
+        <span class="tab-text">Audit log</span>
+      </button>
     </nav>
 
     <div class="side-foot">
-      <div class="menu">
+      <div class="menu" data-admin>
         <button class="side-btn" id="dataBtn" type="button" aria-expanded="false" aria-controls="dataMenu">
           <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/></svg>
           <span class="tab-text">Sample data</span>
@@ -159,21 +163,21 @@
             </form>
           </div>
 
-          <dl class="kpis" aria-label="Last 24 hours" data-enter>
-            <div class="kpi" data-go="search" tabindex="0" role="link" aria-label="Sightings in the last 24 hours. Open search.">
-              <dt>Sightings, 24 h</dt><dd id="statEvents">0</dd>
+          <div class="kpis" role="group" aria-label="Last 24 hours" data-enter>
+            <div class="kpi" data-go="search" tabindex="0" role="link" title="Sightings in the last 24 hours. Open search.">
+              <dl class="kpi-dl"><dt>Sightings, 24 h</dt><dd id="statEvents">0</dd></dl>
               <svg class="spark" id="spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"></svg>
             </div>
-            <div class="kpi amber" data-go="unusual" tabindex="0" role="link" aria-label="Unusual moments. Open the Unusual view.">
-              <dt>Unusual</dt><dd id="statUnusual">0</dd><span class="kpi-sub">running, falls, bags, loitering</span>
+            <div class="kpi amber" data-go="unusual" tabindex="0" role="link" title="Unusual moments. Open the Unusual view.">
+              <dl class="kpi-dl"><dt>Unusual</dt><dd id="statUnusual">0</dd></dl><span class="kpi-sub">running, falls, bags, loitering</span>
             </div>
-            <div class="kpi red" data-go="watch" tabindex="0" role="link" aria-label="Alerts sent. Open Live Watch.">
-              <dt>Alerts sent</dt><dd id="statAlerts">0</dd><span class="kpi-sub">from your watches</span>
+            <div class="kpi red" data-go="watch" tabindex="0" role="link" title="Alerts sent. Open Live Watch.">
+              <dl class="kpi-dl"><dt>Alerts sent</dt><dd id="statAlerts">0</dd></dl><span class="kpi-sub">from your watches</span>
             </div>
-            <div class="kpi blue" data-go="search" tabindex="0" role="link" aria-label="Number plates read. Open search.">
-              <dt>Plates read</dt><dd id="statPlates">0</dd><span class="kpi-sub">Indian format</span>
+            <div class="kpi blue" data-go="search" tabindex="0" role="link" title="Number plates read. Open search.">
+              <dl class="kpi-dl"><dt>Plates read</dt><dd id="statPlates">0</dd></dl><span class="kpi-sub">Indian format</span>
             </div>
-          </dl>
+          </div>
 
           <div class="wall" data-enter>
             <div class="wall-head">
@@ -184,6 +188,17 @@
               </div>
             </div>
             <div class="cams" id="cams" aria-label="Live cameras"></div>
+          </div>
+
+          <div class="wall" id="ovVideos">
+            <div class="wall-head">
+              <div>
+                <h2 class="h3">Your videos</h2>
+                <p class="muted">Add a recording and WiseWatch makes it searchable. You can delete your own videos any time.</p>
+              </div>
+              <button type="button" class="btn btn-sm btn-primary" id="ovAddVideo">Add a video</button>
+            </div>
+            <ul class="list" id="ovVideoList"></ul>
           </div>
 
           <div class="timeline">
@@ -262,7 +277,8 @@
               <ul class="list" id="watchList"></ul>
             </div>
             <div>
-              <div class="phone-card" id="phoneCard">
+              <p class="phone-card" data-user-only>Alerts for your watches show here on your dashboard. Turn on a sound or spoken alerts in the Aa menu to hear them.</p>
+              <div class="phone-card" id="phoneCard" data-sup>
                 <div class="phone-row">
                   <svg class="wa" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#25D366"/><path fill="#fff" d="M22.6 19.2c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7 0a8.7 8.7 0 0 1-4.3-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.3 14.3 0 0 0 5.5 4.9c2 .9 2.9 1 3.9.8a3.3 3.3 0 0 0 2.2-1.5 2.7 2.7 0 0 0 .2-1.5c0-.3-.3-.4-.6-.6ZM16 5.3A10.7 10.7 0 0 0 6.8 21.5L5.3 26.7l5.4-1.4A10.7 10.7 0 1 0 16 5.3Z"/></svg>
                   <div>
@@ -286,7 +302,7 @@
               <h2>Night Report: the last 24 hours on one page</h2>
               <p class="lead" id="repLead">The busiest hours, and anything that looks unusual next to a normal day.</p>
             </div>
-            <button class="btn btn-primary" id="runReport" type="button">Run the report now</button>
+            <button class="btn btn-primary" id="runReport" type="button" data-sup>Run the report now</button>
           </div>
           <dl class="rep-stats">
             <div class="kpi"><dt>Sightings</dt><dd id="repTotal">0</dd></div>
@@ -495,10 +511,10 @@
               <div class="r1-stage r3-stage" id="r3Stage">
                 <video id="r3Player" playsinline muted></video>
                 <canvas id="r3Overlay"></canvas>
-                <div class="r1-empty" id="r3Empty">Press <b>Start</b> for your webcam, or <b>Run the demo</b> to try it with a sample video.</div>
+                <div class="r1-empty" id="r3Empty" data-i18n-html="r3.empty">Press <b>Start</b> for your webcam, or <b>Run the demo</b> to try it with a sample video.</div>
                 <div class="r1-hint" id="r3ZoneHint" hidden>Click to add points. Double-click or press Enter to finish. Esc cancels.</div>
               </div>
-              <p class="hint r3-help">RTSP cameras: browsers cannot open <code>rtsp://</code> directly. Run a free gateway such as go2rtc or MediaMTX on this computer or your network. It turns the camera into a WebRTC (WHEP) address that you paste above. The picture goes camera, gateway, this browser, and no further.</p>
+              <p class="hint r3-help" data-i18n-html="r3.rtsp">RTSP cameras: browsers cannot open <code>rtsp://</code> directly. Run a free gateway such as go2rtc or MediaMTX on this computer or your network. It turns the camera into a WebRTC (WHEP) address that you paste above. The picture goes camera, gateway, this browser, and no further.</p>
             </div>
             <div class="r1-card r1-search">
               <h3>Alert rule</h3>
@@ -545,7 +561,33 @@
           </div>
         </section>
 
-
+        <!-- AUDIT LOG (admin only) -->
+        <section class="panel" id="panel-audit" role="tabpanel" aria-labelledby="tab-audit" hidden>
+          <div class="panel-head row">
+            <div>
+              <h2>Audit log</h2>
+              <p class="lead">Every sign-in, refusal, change and upload: who did it, when, and from where. Only admins can read this page. Passwords and video are never written to it.</p>
+            </div>
+            <a class="btn btn-sm" id="auditCsv" href="/api/audit.csv" download>Download as spreadsheet</a>
+          </div>
+          <form class="audit-filters" id="auditForm">
+            <label class="sr-only" for="auditKind">Kind of entry</label>
+            <select id="auditKind"><option value="">All entries</option></select>
+            <label class="sr-only" for="auditUser">Person</label>
+            <input id="auditUser" type="search" maxlength="60" autocomplete="off" placeholder="Person">
+            <label class="sr-only" for="auditText">Search the log</label>
+            <input id="auditText" type="search" maxlength="80" autocomplete="off" placeholder="Search the log">
+            <button class="btn btn-primary btn-sm" type="submit">Show</button>
+          </form>
+          <p class="muted" id="auditInfo" aria-live="polite"></p>
+          <div class="audit-wrap">
+            <table class="p2-table audit-table">
+              <caption class="sr-only">Audit log, newest first</caption>
+              <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Role</th><th scope="col">What</th><th scope="col">Where to</th><th scope="col">From</th></tr></thead>
+              <tbody id="auditRows"></tbody>
+            </table>
+          </div>
+        </section>
 
       </div>
 

@@ -17,9 +17,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import re
+import secrets
 import shutil
 
 from fastapi import Body, FastAPI, File, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
@@ -32,7 +34,7 @@ from .db import Database
 from .follow import follow as follow_path
 from .guard import Guard, RateLimiter
 from .notify import Notifier
-from .protect import NO_COPY_HEADERS, Protection
+from .protect import AUDIT_KINDS, NO_COPY_HEADERS, Protection
 from .query import QueryParser, describe
 from .report import build_report, save_report
 from .search import search as run_search
@@ -44,32 +46,31 @@ log = logging.getLogger("wisewatch")
 STATIC = ROOT / "static"
 
 
-# the only fields a viewer's live list needs (a viewer is never sent plates, tags, alerts or unusual flags)
-VIEWER_EVENT_FIELDS = ("id", "ts", "camera", "camera_name", "object", "colour", "zone", "snapshot")
-
-
 class Hub:
     """Pushes live events and alerts to every open dashboard (WebSocket).
 
-    Admin dashboards get everything. Viewer pages sit in their own set and only get the trimmed
-    "event" message, so what a viewer receives is decided here, once per message, not per client."""
+    Admin dashboards get everything. User dashboards (`viewers`: queue -> login name) get every message too,
+    except alerts: an alert from a user's watch goes to that user only, and alerts from admin watches go to admins only.
+    That is decided here, once per message, not per client."""
 
     def __init__(self):
         self.loop: asyncio.AbstractEventLoop | None = None
-        self.clients: set[asyncio.Queue] = set()   # admins
-        self.viewers: set[asyncio.Queue] = set()   # viewers
+        self.clients: set[asyncio.Queue] = set()      # admins
+        self.viewers: dict[asyncio.Queue, str] = {}   # users: queue -> login name
 
     def publish(self, kind: str, data: dict):
         if not self.loop or not (self.clients or self.viewers):
             return
-        if self.clients:
-            msg = json.dumps({"type": kind, "data": data}, default=str)
-            for q in list(self.clients):
-                self.loop.call_soon_threadsafe(_put_nowait, q, msg)
-        if self.viewers and kind == "event" and data.get("source") == "live":   # not uploaded videos or sample data
-            msg = json.dumps({"type": "event", "data": {k: data.get(k) for k in VIEWER_EVENT_FIELDS}}, default=str)
-            for q in list(self.viewers):
-                self.loop.call_soon_threadsafe(_put_nowait, q, msg)
+        msg = json.dumps({"type": kind, "data": data}, default=str)
+        for q in list(self.clients):
+            self.loop.call_soon_threadsafe(_put_nowait, q, msg)
+        if kind == "alert_status":      # WhatsApp progress of an admin watch: not for users
+            return
+        owner = data.get("owner") if kind == "alert" else None
+        for q, name in list(self.viewers.items()):
+            if kind == "alert" and (owner is None or owner.lower() != name.lower()):
+                continue
+            self.loop.call_soon_threadsafe(_put_nowait, q, msg)
 
 
 def _put_nowait(q: asyncio.Queue, msg: str):
@@ -97,6 +98,7 @@ class State:
         self.plates = None
         self.tagger = None
         self.uploads: dict = {}  # camera id -> worker reading an uploaded video once
+        self.upload_owner: dict = {}  # camera id -> login name of whoever added it
         self.auth: Auth | None = None
         self.protect: Protection | None = None   # watermark, access log and stream limit (app/protect.py)
         self.clip = None       # phase 2: CLIP for 'ask in words' and re-identification
@@ -325,6 +327,19 @@ def _who(request: Request) -> tuple[str, str, str]:
     return request.scope.get("ww_user") or "guest", request.scope.get("ww_role") or "?", client[0]
 
 
+def _is_user(request: Request) -> bool:
+    """True for the operator login. Supervisors, admins and a switched-off login are not 'users': they manage
+    everybody's watches and videos, an operator only their own."""
+    return request.scope.get("ww_role") == "operator"
+
+
+def _may_change(request: Request, owner: str | None) -> bool:
+    """Admins and supervisors change anything. An operator changes only what they made themselves."""
+    if not _is_user(request):
+        return True
+    return bool(owner) and owner.lower() == (request.scope.get("ww_user") or "").lower()
+
+
 def _rate_limits() -> dict:
     get = S.settings.get if S.settings is not None else (lambda *k, default=None: default)
     return {"write": int(get("protection", "rate_limit_changes_per_minute", default=60) or 0),
@@ -336,7 +351,8 @@ def _audit(user, role, kind, target, ip="", detail=""):
 
 
 # order matters: the one added first is the innermost. Guard (audit + 429) sits inside the login gate, so it knows who is asking.
-app.add_middleware(Guard, limiter=RateLimiter(_rate_limits), audit=_audit)
+LIMITER = RateLimiter(_rate_limits)
+app.add_middleware(Guard, limiter=LIMITER, audit=_audit)
 app.add_middleware(LoginGate, get_auth=_auth, login_page=STATIC / "login.html", live_camera=_live_camera,
                    on_event=_audit)
 
@@ -414,9 +430,16 @@ def _cameras_info() -> list[dict]:
         {"id": c.id, "name": c.name, "status": "off", "zones": [z.name for z in c.zones]} for c in s.cameras]
 
 
+def _plain_cameras(cams: list[dict]) -> list[dict]:
+    """What a user may know about a camera: no error text (it can carry the camera's address and password)."""
+    return [{**{k: v for k, v in c.items() if k != "error"}, "problem": bool(c.get("error"))} for c in cams]
+
+
 @app.get("/api/status")
-def status():
+def status(request: Request):
     s = S.settings
+    user = _is_user(request)
+    hide = request.scope.get("ww_role") in ("operator", "supervisor")   # camera errors can carry a camera's address and password
     nums = _db_numbers()
     det = S.detector
     return {
@@ -432,14 +455,14 @@ def status():
             "unusual": list(ACTION_LABELS.values()),
         },
         "uploads": [_upload_info(cid) for cid in S.uploads],
-        "cameras": _cameras_info(),
+        "cameras": _plain_cameras(_cameras_info()) if hide else _cameras_info(),
         "zones": sorted({z.name for c in s.cameras for z in c.zones}),
         "counts": nums["counts"],
         "today": nums["today"],
         "live_today": nums["live_today"],
-        "alerts": S.notifier.channels(),
+        "alerts": {"dashboard": True} if user else S.notifier.channels(),
         "demo": {"enabled": bool(s.get("demo", "enabled", default=True)), "events": nums["demo_events"]},
-        "public_url": s.get("app", "public_url", default=""),
+        "public_url": "" if hide else s.get("app", "public_url", default=""),
         "uptime": round(time.time() - S.started),
     }
 
@@ -555,13 +578,36 @@ def camera_video(cam_id: str, request: Request):
 
 @app.get("/api/protection")
 def protection_status(limit: int = Query(50, ge=1, le=200)):
-    """Admins only (the login gate refuses viewers): what protection is on, streams open now, and who watched what."""
+    """Admins only (the login gate refuses everybody else): what protection is on, streams open now, who watched what."""
     return _protect().status(limit)
+
+
+@app.get("/api/audit")
+def audit_log(limit: int = Query(100, ge=1, le=1000), kind: str | None = Query(None, max_length=30),
+              user: str | None = Query(None, max_length=60), q: str | None = Query(None, max_length=80)):
+    """Admins only: the audit log, newest first. Every sign-in, refusal, change and upload with who, when and what."""
+    rows = _protect().audit_rows(limit, kind, user, q)
+    return {"entries": rows, "kinds": sorted(AUDIT_KINDS), "count": len(rows)}
+
+
+@app.get("/api/audit.csv")
+def audit_csv(limit: int = Query(1000, ge=1, le=5000)):
+    """The same log as a spreadsheet file (admins only)."""
+    import csv
+    import io
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["time", "user", "role", "action", "target", "address", "detail"])
+    for r in _protect().audit_rows(limit):
+        w.writerow([time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(r.get("ts", 0))), r.get("user"), r.get("role"),
+                    r.get("kind"), r.get("target"), r.get("ip"), r.get("detail")])
+    return Response(out.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="wisewatch-audit-log.csv"', "Cache-Control": "no-store"})
 
 
 # ---------------------------------------------------------------- events + search
 @app.get("/api/events")
-def events(limit: int = Query(40, le=500), camera: str | None = None, source: str | None = None):
+def events(limit: int = Query(40, ge=1, le=500), camera: str | None = None, source: str | None = None):
     where, params = [], []
     if camera:
         where.append("camera=?"); params.append(camera)
@@ -585,7 +631,7 @@ def one_event(event_id: int):
 
 
 @app.get("/api/unusual")
-def unusual(hours: float = Query(24, le=24 * 8), limit: int = Query(60, le=300)):
+def unusual(hours: float = Query(24, gt=0, le=24 * 8), limit: int = Query(60, ge=1, le=300)):
     """Running, possible falls, bags left behind, loitering and crowds: newest first."""
     rows = S.db.query("SELECT * FROM events WHERE action IS NOT NULL AND ts >= ? ORDER BY ts DESC LIMIT ?",
                       (time.time() - hours * 3600, limit))
@@ -600,10 +646,14 @@ def look_closer(body: dict = Body(...)):
     """Scan recent saved pictures for one thing from the wider object list (e.g. "ladder")."""
     if not (S.tagger and S.tagger.ready):
         raise HTTPException(400, "The wider object list is not available on this computer.")
-    word = str(body.get("word", "")).strip().lower()
+    word = str(body.get("word", "")).strip().lower()[:60]
+    try:
+        seconds = min(30.0, max(1.0, float(body.get("seconds", 12))))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "seconds must be a number")
     if not S.tagger.knows(word):
         raise HTTPException(400, f'"{word}" is not in the wider object list.')
-    rule = S.parser.parse(str(body.get("q", "")))
+    rule = S.parser.parse(str(body.get("q", ""))[:300])
     rule["tags"] = []
     rule["items"] = []  # the thing may not be tracked at all: look at every picture that fits the place and time
     where, params = ["snapshot IS NOT NULL"], []
@@ -625,7 +675,7 @@ def look_closer(body: dict = Body(...)):
         if len(picked) >= 160:
             break
     found = S.tagger.scan(word, [(r["id"], S.settings.snapshot_dir / r["snapshot"]) for r in picked],
-                          time_limit=float(body.get("seconds", 12)))
+                          time_limit=seconds)
     results = []
     for r in picked:
         if r["id"] in found:
@@ -656,9 +706,10 @@ def parse(q: str = ""):
 
 # ---------------------------------------------------------------- live watch
 @app.get("/api/watches")
-def list_watches():
+def list_watches(request: Request):
+    """Admins see every watch. A user sees only their own."""
     out = []
-    for w in S.db.watches():
+    for w in S.db.watches(owner=request.scope.get("ww_user") if _is_user(request) else None):
         w["understood"] = describe(w["rule"])
         w["alerts"] = S.db.one("SELECT COUNT(*) n FROM alerts WHERE watch_id=?", (w["id"],))["n"]
         out.append(w)
@@ -666,9 +717,9 @@ def list_watches():
 
 
 @app.post("/api/watches")
-def add_watch(body: dict = Body(...)):
+def add_watch(request: Request, body: dict = Body(...)):
     try:
-        w = S.watch.add(str(body.get("text", "")))
+        w = S.watch.add(str(body.get("text", "")), request.scope.get("ww_user"), request.scope.get("ww_role"))
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     w["understood"] = describe(w["rule"])
@@ -683,23 +734,42 @@ def preview_watch(body: dict = Body(...)):
     return res
 
 
+def _watch_for(request: Request, watch_id: int) -> dict:
+    row = S.db.one("SELECT id, owner FROM watches WHERE id=?", (watch_id,))
+    if not row or not _may_change(request, row["owner"]):
+        raise HTTPException(404, "No watch of yours with that id")      # not "403": do not reveal other people's watches
+    return row
+
+
 @app.patch("/api/watches/{watch_id}")
-def toggle_watch(watch_id: int, body: dict = Body(...)):
-    S.db.set_watch_active(watch_id, bool(body.get("active", True)))
+def toggle_watch(watch_id: int, request: Request, body: dict = Body(...)):
+    _watch_for(request, watch_id)
+    active = body.get("active", True)
+    if not isinstance(active, bool):
+        raise HTTPException(400, "active must be true or false")
+    S.db.set_watch_active(watch_id, active)
     return {"ok": True}
 
 
 @app.delete("/api/watches/{watch_id}")
-def delete_watch(watch_id: int):
+def delete_watch(watch_id: int, request: Request):
+    _watch_for(request, watch_id)
     S.db.delete_watch(watch_id)
     return {"ok": True}
 
 
 @app.get("/api/alerts")
-def alerts(limit: int = Query(30, le=200)):
-    rows = S.db.query(
-        "SELECT a.*, w.text AS watch_text FROM alerts a LEFT JOIN watches w ON w.id = a.watch_id "
-        "ORDER BY a.ts DESC LIMIT ?", (limit,))
+def alerts(request: Request, limit: int = Query(30, ge=1, le=200)):
+    """Admins see every alert. A user sees the alerts of their own watches only (no send details)."""
+    if _is_user(request):
+        rows = S.db.query(
+            "SELECT a.id, a.watch_id, a.event_id, a.ts, a.message, a.channel, a.status, w.text AS watch_text "
+            "FROM alerts a JOIN watches w ON w.id = a.watch_id WHERE w.owner = ? ORDER BY a.ts DESC LIMIT ?",
+            (request.scope.get("ww_user"), limit))
+    else:
+        rows = S.db.query(
+            "SELECT a.*, w.text AS watch_text FROM alerts a LEFT JOIN watches w ON w.id = a.watch_id "
+            "ORDER BY a.ts DESC LIMIT ?", (limit,))
     for r in rows:
         ev = S.db.event(r["event_id"]) if r["event_id"] else None
         r["event"] = _decorate(ev) if ev else None
@@ -748,7 +818,7 @@ def follow(event_id: int):
 
 
 @app.get("/api/people")
-def people(limit: int = Query(40, le=200)):
+def people(limit: int = Query(40, ge=1, le=200)):
     """Recent people, to pick one to follow."""
     rows = S.db.query(
         "SELECT t.*, e.id AS event_id FROM tracks t JOIN events e ON e.id = t.first_event "
@@ -762,7 +832,7 @@ _follow_cache: dict = {}
 
 
 @app.get("/api/follow-examples")
-def follow_examples(limit: int = Query(6, le=20)):
+def follow_examples(limit: int = Query(6, ge=1, le=20)):
     """People from the last day whose path crosses more than one camera, best examples first.
     Working this out follows up to 400 people, so the answer is kept for a minute."""
     hit = _follow_cache.get(limit)
@@ -814,13 +884,14 @@ def _load_uploads():
     try:
         for u in json.loads(f.read_text(encoding="utf-8")):
             if (UPLOAD_DIR / u["file"]).exists() and not S.settings.camera(u["id"]):
-                _register_upload(u["id"], u["name"], u["file"])
+                _register_upload(u["id"], u["name"], u["file"], u.get("owner"))
     except Exception:
         log.warning("Could not read the list of uploaded videos", exc_info=True)
 
 
-def _register_upload(cam_id: str, name: str, filename: str) -> Camera:
+def _register_upload(cam_id: str, name: str, filename: str, owner: str | None = None) -> Camera:
     cam = Camera(id=cam_id, name=name, source=str(UPLOAD_DIR / filename), loop=False)
+    S.upload_owner[cam_id] = owner      # who added it: that user (and any admin) may delete it
     S.settings.cameras.append(cam)
     S.camera_names[cam_id] = name
     S.uploads.setdefault(cam_id, None)
@@ -830,7 +901,8 @@ def _register_upload(cam_id: str, name: str, filename: str) -> Camera:
 
 
 def _save_uploads():
-    items = [{"id": c.id, "name": c.name, "file": Path(c.source).name} for c in S.settings.cameras if c.id in S.uploads]
+    items = [{"id": c.id, "name": c.name, "file": Path(c.source).name, "owner": S.upload_owner.get(c.id)}
+             for c in S.settings.cameras if c.id in S.uploads]
     _uploads_file().write_text(json.dumps(items, indent=1), encoding="utf-8")
 
 
@@ -839,11 +911,12 @@ def _upload_info(cam_id: str) -> dict:
     n = S.db.one("SELECT COUNT(*) n FROM events WHERE camera=?", (cam_id,))["n"]
     state = "done" if w is None or w.status == "finished" else ("error" if w.status == "error" else "reading")
     return {"id": cam_id, "name": S.camera_names.get(cam_id, cam_id), "events": n, "state": state,
+            "owner": S.upload_owner.get(cam_id),
             "progress": 1.0 if state == "done" else (w.progress or 0.0), "error": w.error if w else None}
 
 
 @app.post("/api/videos")
-async def upload_video(file: UploadFile = File(...)):
+async def upload_video(request: Request, file: UploadFile = File(...)):
     """Add your own recording. WiseWatch reads it once, as fast as it can, and makes it searchable."""
     if not S.detector:
         raise HTTPException(400, "The model is not loaded, so videos cannot be read.")
@@ -875,7 +948,7 @@ async def upload_video(file: UploadFile = File(...)):
         dest.unlink(missing_ok=True)
         raise HTTPException(400, "This file could not be opened as a video. Try an mp4 file.")
     duration = frames / fps if fps else 0
-    cam = _register_upload(cam_id, Path(name).stem[:60], dest.name)
+    cam = _register_upload(cam_id, Path(name).stem[:60], dest.name, request.scope.get("ww_user"))
     _save_uploads()
     from .pipeline import CameraWorker
     w = CameraWorker(cam, S.settings, S.db, S.detector, emit, realtime=False, source_tag="upload",
@@ -891,9 +964,12 @@ def list_videos():
 
 
 @app.delete("/api/videos/{cam_id}")
-def delete_video(cam_id: str):
+def delete_video(cam_id: str, request: Request):
     if cam_id not in S.uploads:
         raise HTTPException(404, "No uploaded video with that id")
+    if not _may_change(request, S.upload_owner.get(cam_id)):
+        raise HTTPException(403, "You can delete only the videos you added.")
+    S.upload_owner.pop(cam_id, None)
     w = S.uploads.pop(cam_id)
     if w:
         w.stop()
@@ -944,8 +1020,11 @@ def demo_clear():
 async def ws(socket: WebSocket):
     await socket.accept()
     q: asyncio.Queue = asyncio.Queue()
-    clients = S.hub.viewers if socket.scope.get("ww_role") == "viewer" else S.hub.clients
-    clients.add(q)
+    is_user = socket.scope.get("ww_role") == "operator"
+    if is_user:
+        S.hub.viewers[q] = socket.scope.get("ww_user") or ""
+    else:
+        S.hub.clients.add(q)
     try:
         while True:
             msg = await q.get()
@@ -953,10 +1032,12 @@ async def ws(socket: WebSocket):
     except (WebSocketDisconnect, RuntimeError):
         pass
     finally:
-        clients.discard(q)
+        S.hub.viewers.pop(q, None)
+        S.hub.clients.discard(q)
 
 
 # ---------------------------------------------------------------- phase 2 (MC-2): R1 timeline, R2 ask + metrics
+R1_KEY = re.compile(r"[A-Za-z0-9_.:@+-]{1,160}")   # what the browser names an index: file name, size and date
 R1_SAMPLES = {"courtyard.mp4", "courtyard_3x_speed_running_test.mp4", "main_gate.mp4"}
 
 
@@ -977,6 +1058,8 @@ def r1_list():
 
 @app.get("/api/r1/index/{key}")
 def r1_get(key: str):
+    if not R1_KEY.fullmatch(key):
+        raise HTTPException(400, "That is not a valid index name")
     data = phase2.r1_get(S.db, key)
     if data is None:
         raise HTTPException(404, "No saved index for this video")
@@ -985,6 +1068,8 @@ def r1_get(key: str):
 
 @app.put("/api/r1/index/{key}")
 async def r1_put(key: str, request: Request):
+    if not R1_KEY.fullmatch(key):
+        raise HTTPException(400, "That is not a valid index name")
     data = await request.body()
     if len(data) > 200 * 1024 * 1024:
         raise HTTPException(413, "Index too big")
@@ -1044,7 +1129,7 @@ def p2_ask(q: str = Query("", max_length=300), limit: int = Query(24, ge=1, le=1
 
 
 @app.get("/api/p2/people")
-def p2_people(limit: int = Query(40, le=200)):
+def p2_people(limit: int = Query(40, ge=1, le=200)):
     if not S.embedder:
         return {"people": []}
     return {"people": [{**_ev_for(r), "track_uid": r["track_uid"]} for r in S.embedder.people(limit)]}
@@ -1106,18 +1191,40 @@ def p2_speed(body: dict = Body(...)):
 
 @app.exception_handler(Exception)
 async def friendly_errors(request, exc):
-    log.exception("Request failed: %s", request.url.path)
-    return JSONResponse({"detail": f"Something went wrong: {exc}"}, status_code=500)
+    """Any bug becomes a plain 500 with no internals in it (the details go to the server log only)."""
+    ref = secrets.token_hex(3)
+    log.error("Request failed [%s]: %s %s: %s", ref, request.method, request.url.path, type(exc).__name__, exc_info=exc)
+    return JSONResponse({"detail": f"Something went wrong on the server. Try again; if it keeps happening, tell your admin (ref {ref})."},
+                        status_code=500)
+
+
+@app.exception_handler(RequestValidationError)
+async def bad_input(request, exc):
+    """A request with wrong or missing inputs: 422 with one short sentence, never a stack trace."""
+    first = (exc.errors() or [{}])[0]
+    where = ".".join(str(p) for p in first.get("loc", ()) if p not in ("query", "body", "path"))[:40]
+    return JSONResponse({"detail": f"Please check your input{(' (' + where + ')') if where else ''}: {first.get('msg', 'not valid')}."[:200]},
+                        status_code=422)
 
 
 # snapshots and the dashboard files
+class _RevalidatingFiles(StaticFiles):
+    """Static files that the browser re-checks (a cheap 304 when unchanged), so a new version of the dashboard
+    shows up at once instead of after the browser's guess at how long to keep the old script."""
+
+    def file_response(self, *args, **kwargs):
+        resp = super().file_response(*args, **kwargs)
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+
 def _mount():
     mimetypes.add_type("text/javascript", ".mjs")
     mimetypes.add_type("application/wasm", ".wasm")
     s = load_settings()
     s.snapshot_dir.mkdir(parents=True, exist_ok=True)
     app.mount("/snapshots", StaticFiles(directory=str(s.snapshot_dir)), name="snapshots")
-    app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
+    app.mount("/static", _RevalidatingFiles(directory=str(STATIC)), name="static")
 
 
 _mount()
@@ -1147,15 +1254,17 @@ def run():
     if not auth.enabled:
         who = "  Login is switched off in config.yaml (app: login: false).\n"
     elif auth.default_password:
-        who = (f"  Login: username {auth.username}, password {auth.password}\n"
-               f"  Change them in the .env file (WISEWATCH_USERNAME and WISEWATCH_PASSWORD).\n")
+        who = (f"  Login: username {auth.username}, with the starting password from the README.\n"
+               f"  Change it in the .env file (WISEWATCH_PASSWORD) before anyone else can reach this page.\n")
     else:
         who = "  Login: the username and password in your .env file.\n"
     if auth.enabled:
-        if auth.viewer_enabled:
-            who += f"  Viewer login on: only the live cameras and live sightings ({auth.viewer_name}).\n"
-        elif auth.viewer_clash:
-            who += "  The viewer login is OFF: WISEWATCH_VIEWER_USERNAME is the same as the admin name.\n"
+        if auth.supervisor_enabled:
+            who += f"  Supervisor login on ({auth.supervisor_name}): everything except the audit log and sample data.\n"
+        if auth.operator_enabled:
+            who += f"  Operator login on ({auth.operator_name}): the cameras, search and their own watches and videos.\n"
+        for role in auth.clashes:
+            who += f"  The {role} login is OFF: its username is the same as a higher role's username.\n"
     print(f"\n  WiseWatch is starting. Open http://127.0.0.1:{port} in your browser.\n"
           f"{who}"
           f"  Keep this window open. Press Ctrl+C to stop.\n")

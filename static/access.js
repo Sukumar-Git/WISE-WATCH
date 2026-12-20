@@ -22,8 +22,8 @@
     contrast: root.dataset.contrast || "normal",
     theme: root.dataset.themePref || "system",
     motion: root.dataset.motion || "auto",
-    speak: get("ww-speak") === "1",
-    sound: get("ww-sound") === "1",
+    speak: get("ww-speak") !== "0",     // on until a person switches it off: a guard must hear an alert
+    sound: get("ww-sound") !== "0",
   };
 
   var el = function (tag, attrs) {
