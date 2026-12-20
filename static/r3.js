@@ -200,6 +200,7 @@ async function loop(id) {
         const W = player.videoWidth, H = player.videoHeight, t = (began - t0) / 1000;
         const classes = readRule().classes;
         const dets = await detect(player, W, H, { conf: Math.min(0.35, readRule().minConf || 0.35), classes });
+        if (!running || id !== loopId) return;   // stopped while this frame was being checked: no late alert
         tracker.update(t, dets);
         lastDets = dets;
         if (!watcher && zone) watcher = new ZoneWatcher(readRule(), zone);
