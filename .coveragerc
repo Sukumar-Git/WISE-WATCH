@@ -1,0 +1,11 @@
+[run]
+source = app
+omit =
+    app/__main__.py
+    # OpenAI's CLIP tokenizer, used as it is
+    app/cliptok/*
+
+[report]
+show_missing = False
+skip_empty = True
+fail_under = 60

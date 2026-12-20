@@ -92,6 +92,15 @@ class Settings:
     def secret(self, name: str) -> str:
         return (os.environ.get(name) or self.env.get(name) or "").strip()
 
+    @property
+    def host(self) -> str:
+        return self.secret("WISEWATCH_HOST") or str(self.get("app", "host", default="127.0.0.1"))
+
+    @property
+    def port(self) -> int:
+        """WISEWATCH_PORT wins over config.yaml, so Docker and the tests need no edited settings file."""
+        return int(self.secret("WISEWATCH_PORT") or self.get("app", "port", default=8000))
+
     def camera(self, cam_id: str) -> Camera | None:
         return next((c for c in self.cameras if c.id == cam_id), None)
 

@@ -1,0 +1,39 @@
+{
+ "when": "2026-12-20 03:16",
+ "video_minutes": 10,
+ "index_fps": 1,
+ "limit_seconds": 120,
+ "computer": {
+  "system": "Windows 11",
+  "cpu": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+  "cpu_threads": 12
+ },
+ "runs": [
+  {
+   "way": "server",
+   "model": "YOLO11n (small)",
+   "backend": "PyTorch cpu",
+   "frames": 600,
+   "found": 137,
+   "found_what": "sightings",
+   "load_seconds": 18.6,
+   "seconds": 109.6,
+   "frames_per_second": 5.5,
+   "times_faster_than_real_time": 5.5,
+   "pass": true
+  },
+  {
+   "way": "browser",
+   "model": "YOLO11n (ONNX)",
+   "backend": "WebGPU, Chromium 159",
+   "frames": 601,
+   "found": 3359,
+   "found_what": "detections",
+   "load_seconds": 5.0,
+   "seconds": 74.3,
+   "frames_per_second": 8.1,
+   "times_faster_than_real_time": 8.1,
+   "pass": true
+  }
+ ]
+}

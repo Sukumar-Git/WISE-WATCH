@@ -96,10 +96,17 @@ class Detector:
 
     def detect(self, frame: np.ndarray):
         """Returns an Ultralytics Boxes object (on CPU, numpy) for one frame."""
+        return self.detect_many([frame])[0]
+
+    def detect_many(self, frames: list[np.ndarray]) -> list:
+        """The same for a few frames of one video in one go, which is much quicker per frame on a CPU."""
         with self._lock:
-            res = self.model.predict(frame, conf=self.confidence, imgsz=self.image_size,
-                                     device=self.device, verbose=False)[0]
-        boxes = res.boxes.cpu().numpy()
+            results = self.model.predict(frames, conf=self.confidence, imgsz=self.image_size,
+                                         device=self.device, verbose=False)
+        return [self._wanted(r.boxes.cpu().numpy()) for r in results]
+
+    def _wanted(self, boxes):
+        """Only the kinds of things we keep, and only when the model is sure enough."""
         if len(boxes) and len(self.keep) != len(self.names):
             mask = np.array([int(c) in self.keep for c in boxes.cls])
             boxes = boxes[mask]

@@ -12,6 +12,22 @@ Everything runs on your computer. No account, no cloud, nothing is uploaded anyw
 
 ---
 
+## Start it with one command
+
+| You have | Run this in the WiseWatch folder | Then open |
+|---|---|---|
+| Windows | `.\start.bat` (or double-click it) | http://127.0.0.1:8000 (opens by itself) |
+| Mac or Linux | `./start.sh` | http://127.0.0.1:8000 (opens by itself) |
+| Docker, on any system | `docker compose up` | http://127.0.0.1:8000 |
+
+Sign in with `admin` / `wisewatch`. Docker needs no Python and no other setup: the first start builds the
+image (several minutes), later starts take seconds. Your data stays in Docker volumes; `docker compose down -v` deletes it.
+A container cannot see a USB webcam by itself, but `rtsp://` cameras and the browser's own webcam view work.
+
+Other commands: [tests](#tests-one-command) and the [performance check](#performance-check).
+
+---
+
 ## Start it on Windows (3 steps)
 
 1. **Install Python once.** Get Python 3.12 from https://www.python.org/downloads/ .
@@ -38,6 +54,25 @@ no search, watches, reports, uploads, sample data or settings. The server enforc
 request, so typing other addresses by hand gets "403". With no viewer password there is no viewer login.
 
 On Mac or Linux, run `./start.sh` in a terminal instead.
+
+---
+
+## Environment variables
+
+Put these in the `.env` file (copy `.env.example`; `start.bat` and `start.sh` do it for you). All are optional.
+A real environment variable wins over the same name in `.env`. Docker reads the same file.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `WISEWATCH_USERNAME`, `WISEWATCH_PASSWORD` | `admin`, `wisewatch` | The admin login. Change both. |
+| `WISEWATCH_VIEWER_USERNAME`, `WISEWATCH_VIEWER_PASSWORD` | `viewer`, empty | The view-only login. No password means no viewer login. |
+| `WISEWATCH_SECRET` | made on the first start | The key that signs the login cookie. If empty, it is kept in `data/session.key`. |
+| `WISEWATCH_HOST`, `WISEWATCH_PORT` | from `config.yaml` (`127.0.0.1`, `8000`) | Where the dashboard listens. With Docker, `WISEWATCH_PORT` is the port on your computer. |
+| `WISEWATCH_NO_BROWSER` | empty | `1` = do not open a browser on start. Set it in the shell, not in `.env`. |
+| `WISEWATCH_NO_CLIP` | empty | `1` = do not download or load CLIP (**Ask** is then off). Set it in the shell, not in `.env`. |
+| `WISEWATCH_CONFIG`, `WISEWATCH_ENV` | `config.yaml`, `.env` | Use another settings or secrets file. Set them in the shell. |
+| `CALLMEBOT_PHONE`, `CALLMEBOT_APIKEY` | empty | WhatsApp alerts. |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Telegram alerts (backup). |
 
 ---
 
@@ -121,6 +156,53 @@ One more view under **Phase 2**: **Alerts & reports** (key **0**). It turns a li
   changed file is reported as "No match".
 - **No video upload:** detection, clips, hashes and the PDF all happen in the page. The **Network check**
   box counts the page's requests and shows "0 bytes of video uploaded".
+
+
+---
+
+## Tests (one command)
+
+| System | Command |
+|---|---|
+| Windows | `.\test.bat` |
+| Mac or Linux | `./test.sh` |
+
+It installs the test tools, runs everything and prints the coverage. It **fails if less than 60%** of the code in `app/`
+is covered (`.coveragerc`). Extra words go to pytest: `test.bat -k roles` runs one group (add `--no-cov`, or the
+60% rule fails a partial run).
+
+| What | Where |
+|---|---|
+| Server: login and roles, protection, search, alerts, report, phase 2 API | `tests/test_*.py` |
+| Browser logic: R1 search, zone and dwell, tracking, YOLO decoding; R3 zone alerts, hashes, PDF | `tests/js/` (Node 22.7 or newer, else skipped) |
+| Integration: real video, YOLO, tracker, database, alert, API | `tests/test_e2e.py` |
+| **End to end, in a real browser:** sign in, search, index 3 videos, "person in zone > 10 s", live zone alert, PDF, sign out | `tests/test_browser_flow.py` (Chrome, Edge or `playwright install chromium`, else skipped) |
+
+## Performance check
+
+Target: **10 minutes of video, checked at 1 frame a second, indexed in under 2 minutes.** After `test.bat` or `./test.sh`
+has installed the tools once:
+
+```
+.venv\Scripts\python scripts\perf.py        (Windows)
+.venv/bin/python scripts/perf.py            (Mac or Linux)
+```
+
+It makes a 10-minute video from the samples and times both ways WiseWatch indexes a recording: the server
+(**Your videos**) and the browser (**Timeline**). It exits with an error if either is over the limit.
+
+Measured on a Windows 11 laptop (12 threads, on battery, with another WiseWatch running at the same time):
+
+| Way | Time for 10 minutes of video | Result |
+|---|---|---|
+| Server (YOLO11n, CPU) | 109.6 s | under 2 minutes |
+| Browser (YOLO11n, WebGPU, built-in AMD graphics) | 74.3 s | under 2 minutes |
+
+Loading the models (5 to 19 s, once per start) is not included. The first run also spends a few minutes making the
+test video, so run it once before a demo. Details: [docs/test-evidence.md](docs/test-evidence.md).
+
+Add `--backend wasm` to time the browser without a GPU, or `--skip-browser`. To see it in the app, choose
+**Check every: 1 s** in **Timeline** and add a recording. The app's own default is finer (0.25 s), which takes longer.
 
 ---
 
@@ -208,6 +290,34 @@ and the busy queries have indexes. A few seconds after the very first start the 
 
 ## How it works
 
+```mermaid
+flowchart LR
+  subgraph browser["Browser (dashboard)"]
+    UI["Overview, Search, Live Watch, Report"]
+    R1["Timeline (R1)<br/>YOLO11n, ONNX Runtime Web"]
+    R3["Alerts and reports (R3)<br/>zone rules, SHA-256, jsPDF"]
+    IDB[("IndexedDB<br/>saved indexes")]
+  end
+  CAM["Webcam or RTSP<br/>through a WebRTC gateway"] --> R3
+  FILE["Recordings on this computer"] --> R1
+  R1 <--> IDB
+  subgraph server["WiseWatch server (Python, FastAPI)"]
+    GATE["Login gate<br/>roles, watermark, access log"]
+    API["API and live WebSocket"]
+    PIPE["Camera workers<br/>YOLO11, ByteTrack, plates, tags"]
+    ASK["Ask in words (R2)<br/>CLIP, re-identification"]
+    DB[("SQLite and<br/>snapshot pictures")]
+  end
+  UI <--> GATE
+  R1 -- "index only, no video" --> GATE
+  GATE <--> API
+  API <--> DB
+  API <--> ASK
+  ASK <--> DB
+  SRC["Cameras and uploaded videos"] --> PIPE --> DB
+  PIPE -- "new sightings" --> WATCH["Live Watch"] --> PHONE["WhatsApp or Telegram"]
+```
+
 1. **YOLO11** (bundled in `models/`) finds people, vehicles, bags and animals in each frame.
 2. **ByteTrack** links the boxes into one steady ID per object and keeps its path.
 3. A small plate finder and reader read number plates on vehicles.
@@ -216,7 +326,28 @@ and the busy queries have indexes. A few seconds after the very first start the 
 6. Every sighting goes into a local SQLite database with a snapshot picture.
 7. Search turns your words into filters (thing, colour, place, time, plate). No chatbot is used.
 
-All model files are already in the `models` folder, so nothing downloads during a demo.
+The detection models are already in the `models` folder. Only CLIP (for **Ask**) is downloaded, once, on the first start.
+
+---
+
+## Protecting streams and recordings
+
+Every live picture is **stamped with the name of the person watching and the time**, tiled over the
+whole picture. Each person gets their own stamped copy (the camera's own picture is not changed), so if
+a screen recording or phone photo leaks, it shows whose login it came from. This applies to the camera
+wall, the big camera view and the viewer page.
+
+- **Who watched what:** every time a login opens a live camera or a saved recording, WiseWatch notes
+  the name, the camera, the time and the address. Admins can read the list at `/api/protection`
+  (it also shows how many live pictures each login has open). The file is `data/access_log.jsonl`.
+- **Limit per login:** one login can hold `max_streams_per_user` live pictures open at once (10 by default).
+  More than that is refused with "429", so one stolen login cannot pull every camera many times over.
+- **Recordings:** sent so that browsers and proxies keep no copy, and the video player's download button
+  is hidden. Viewers cannot open recordings at all.
+- **Settings:** the `protection:` block in `config.yaml` switches each part on or off.
+
+Honest limit: nothing can stop someone from filming their own screen. The stamp is there so that a
+leak can be traced, not prevented. The hidden download button is a courtesy, not a lock.
 
 ---
 
@@ -250,8 +381,7 @@ leak can be traced, not prevented. The hidden download button is a courtesy, not
   because the sample videos have none. Treat them as early versions.
 - **"Man with a dog" style searches** use the wider word list, which is less sure than the main
   detector. Check the picture before you rely on it.
-- **Tested on Linux.** The Windows start file was written carefully but not run on a real
-  Windows laptop yet. If something fails, see below.
+- **Tested on Windows 11** (tests, performance, browser) and in Docker (Linux). Not tested on a Mac.
 
 ---
 
@@ -274,7 +404,10 @@ leak can be traced, not prevented. The hidden download button is a courtesy, not
 | `models/` | The bundled model files |
 | `samples/` | Sample videos |
 | `data/` | The database and snapshot pictures (made on first start) |
-| `tests/` | Automatic checks. Run `.venv\Scripts\python -m pip install pytest` then `.venv\Scripts\python -m pytest` |
+| `tests/` | Automatic tests. Run `test.bat` or `./test.sh` |
+| `scripts/` | `perf.py` (performance check) and `make_eval_set.py` |
+| `docs/` | Test and performance evidence |
+| `Dockerfile`, `docker-compose.yml` | The one-command Docker setup |
 
 Credits: YOLO11 and YOLOE models by Ultralytics (AGPL-3.0). Plate models from
 open-image-models and fast-plate-ocr (MIT). Sample clips: OpenCV and Intel IoT DevKit sample videos.

@@ -290,7 +290,7 @@ async def lifespan(app: FastAPI):
             S.clip.start()      # downloads CLIP once (about 300 MB), then loads it
             S.embedder.start()  # embeds every tracked object in the background
         if S.settings.get("app", "open_browser", default=True) and os.environ.get("WISEWATCH_NO_BROWSER") != "1":
-            url = f"http://127.0.0.1:{S.settings.get('app', 'port', default=8000)}"
+            url = f"http://127.0.0.1:{S.settings.port}"
             threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     yield
     stop_everything()
@@ -1126,9 +1126,7 @@ _mount()
 def run():
     import uvicorn
     s = load_settings()
-    # WISEWATCH_HOST / WISEWATCH_PORT win over config.yaml: a container or a server sets them without editing files
-    host = os.environ.get("WISEWATCH_HOST") or str(s.get("app", "host", default="127.0.0.1"))
-    port = int(os.environ.get("WISEWATCH_PORT") or s.get("app", "port", default=8000))
+    host, port = s.host, s.port
     import socket
     probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
