@@ -8,7 +8,6 @@
 :root {
   --font: "Inter", "Nirmala UI", "Noto Sans Telugu", "Noto Sans Devanagari", "Telugu MN", "Kohinoor Telugu", "Kohinoor Devanagari",
           "Mangal", "Gautami", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --muted: #8A97A8;   /* a little lighter than before: 6:1 on the panels, so small grey text stays readable */
 }
 html:lang(te) body, html:lang(hi) body { line-height: 1.7; }
 /* Letter-spacing pulls joined Indian letters apart; capitals do not exist in these scripts. */
@@ -41,6 +40,9 @@ html[data-contrast="high"] {
   --amber: #FFD24A; --amber-soft: rgba(255, 210, 74, .22);
   --red: #FF8A93; --red-soft: rgba(255, 138, 147, .24);
   --blue: #9BCDFF; --blue-soft: rgba(155, 205, 255, .22);
+  --accent-ink: #00130E; --warn-ink: #FFD24A; --subtle: #E6EBF1; --bg-2: #0B0B0B; --detect: #7FB0FF;
+  --shadow: none; --shadow-lg: none;
+  color-scheme: dark;
 }
 html[data-contrast="high"] body::before { display: none; }
 html[data-contrast="high"] :focus-visible { outline: 3px solid #FFE14D; outline-offset: 3px; }
@@ -101,12 +103,13 @@ html[data-motion="reduce"] .det { opacity: 1 !important; }
   display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 12px 16px;
   border: 1px solid var(--line-2); border-radius: var(--r-3); background: var(--panel); font-weight: 650; font-size: 16px;
 }
-.staff-status.ok { border-color: rgba(46, 230, 197, .45); }
+.staff-status.ok { border-color: rgba(22, 101, 52, .55); }
+.staff-status.ok .ss-icon { background: var(--green); color: var(--accent-ink); }
 .staff-status.warn { border-color: var(--amber); background: var(--amber-soft); }
 .ss-icon {
   display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%;
   font: 800 16px/1 var(--font); background: var(--accent); color: var(--accent-ink);
 }
-.staff-status.warn .ss-icon { background: var(--amber); color: #1A1200; }   /* a "!" for trouble, a tick for fine: not colour alone */
+.staff-status.warn .ss-icon { background: var(--amber); color: var(--accent-ink); }   /* a "!" for trouble, a tick for fine: not colour alone */
 .kb-hint { margin-top: 12px; }
 .login-prefs { position: absolute; top: 18px; right: 18px; z-index: 5; }

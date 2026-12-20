@@ -231,10 +231,10 @@ function drawOverlay() {
     octx.beginPath();
     zone.forEach(([x, y], i) => (i ? octx.lineTo : octx.moveTo).call(octx, R.x + x * R.w, R.y + y * R.h));
     if (!drawing) octx.closePath();
-    octx.fillStyle = "rgba(46,230,197,.14)"; octx.strokeStyle = "#2EE6C5"; octx.lineWidth = 2;
+    octx.fillStyle = "rgba(21,86,232,.16)"; octx.strokeStyle = "#1556E8"; octx.lineWidth = 2;
     if (!drawing) octx.fill();
     octx.stroke();
-    for (const [x, y] of zone) { octx.fillStyle = "#2EE6C5"; octx.fillRect(R.x + x * R.w - 3, R.y + y * R.h - 3, 6, 6); }
+    for (const [x, y] of zone) { octx.fillStyle = "#1556E8"; octx.fillRect(R.x + x * R.w - 3, R.y + y * R.h - 3, 6, 6); }
   }
   // boxes from the index at the current time
   if ($("#r1Boxes").checked && selected.index) {
@@ -242,13 +242,13 @@ function drawOverlay() {
     octx.font = "12px Inter, system-ui, sans-serif"; octx.textBaseline = "bottom";
     for (const i of rowsAt(ix, t, win)) {
       const isHit = focusHit && focusHit.recId === selected.id && focusHit.track === ix.track[i];
-      const c = isHit ? "#FF5D6C" : ix.cls[i] === 0 ? "#2EE6C5" : "#FFB547";
+      const c = isHit ? "#DC2626" : "#1556E8";   // detection blue, search hit red (UI kit)
       const x = R.x + ix.x[i] * R.w, y = R.y + ix.y[i] * R.h, w = ix.w[i] * R.w, h = ix.h[i] * R.h;
       octx.strokeStyle = c; octx.lineWidth = isHit ? 3 : 1.5; octx.strokeRect(x, y, w, h);
       const label = `${COCO[ix.cls[i]]} #${ix.track[i]}`;
       const tw = octx.measureText(label).width + 8;
       octx.fillStyle = c; octx.fillRect(x, y - 16, tw, 16);
-      octx.fillStyle = "#03140F"; octx.fillText(label, x + 4, y - 2);
+      octx.fillStyle = "#FFFFFF"; octx.fillText(label, x + 4, y - 2);
     }
   }
 }
@@ -363,7 +363,7 @@ function queueThumb(r, h, canvas) {
     await new Promise(res => { const done = () => res(); v.addEventListener("seeked", done, { once: true }); v.currentTime = t; setTimeout(done, 1500); });
     const g = canvas.getContext("2d"), ix = r.index, i = h.row;
     g.drawImage(v, 0, 0, canvas.width, canvas.height);
-    if (i >= 0) { g.strokeStyle = "#FF5D6C"; g.lineWidth = 3; g.strokeRect(ix.x[i] * canvas.width, ix.y[i] * canvas.height, ix.w[i] * canvas.width, ix.h[i] * canvas.height); }
+    if (i >= 0) { g.strokeStyle = "#DC2626"; g.lineWidth = 3; g.strokeRect(ix.x[i] * canvas.width, ix.y[i] * canvas.height, ix.w[i] * canvas.width, ix.h[i] * canvas.height); }
   }).catch(() => {});
 }
 
