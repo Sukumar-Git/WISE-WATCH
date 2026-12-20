@@ -326,7 +326,7 @@ class Embedder:
             n = self.done()
             if self._mat is not None and self._mat_n == n:
                 return self._mat
-            if self._mat is not None and n > self._mat_n:
+            if self._mat is not None and self._mat[0] and n > self._mat_n:   # an empty table has nothing to add to
                 newer = self.db.one("SELECT COUNT(*) AS n FROM clip_embeds WHERE rowid > ?", (self._mat_max,))["n"]
                 if newer == n - self._mat_n:                # rows were only added: append them
                     fresh = self.db.query(self._MATRIX_SQL + " AND c.rowid > ?", (self._mat_max,))
