@@ -253,8 +253,9 @@ class LoginGate:
     VIEWER_CAMERA_FILES = frozenset({"stream"})  # /api/cameras/<id>/stream and /frame.jpg
 
     def __init__(self, app, get_auth, login_page: Path, viewer_page: Path | None = None,
-                 live_camera: Callable[[str], bool] | None = None):
+                 live_camera: Callable[[str], bool] | None = None, on_event: Callable | None = None):
         self.app = app
+        self.on_event = on_event      # (user, role, kind, target, ip, detail): the audit trail hears about sign-ins and refusals
         self.live_camera = live_camera or (lambda cam_id: False)   # no answer given: a viewer gets no snapshots
         self.get_auth = get_auth
         self.login_page = login_page
@@ -291,7 +292,10 @@ class LoginGate:
             if path == "/login":
                 return await self._login(scope, receive, send, auth, user, role)
             if path == "/logout":
+                self._event(scope, user, role, "logout", "/logout")
                 return await self._redirect(send, "/login?out=1", clear=True)
+            if path == "/healthz":     # for Docker, load balancers and uptime checks: no login, no secrets
+                return await self._json(send, 200, {"ok": True})
             if path == "/api/me":
                 if not user:
                     return await self._json(send, 401, {"detail": "Please sign in again."})
@@ -304,6 +308,7 @@ class LoginGate:
                 if scope["type"] == "websocket":
                     await receive()
                     return await send({"type": "websocket.close", "code": 1008})
+                self._event(scope, user, role, "denied", f"{scope.get('method', 'GET')} {path}", "viewer login: not allowed")
                 return await self._json(send, 403, {"detail": "This login can only watch the live cameras."})
             if path == "/" and scope["type"] == "http":
                 return await self._file(send, self.viewer_page)   # the small viewer page, not the full dashboard
@@ -357,9 +362,11 @@ class LoginGate:
 
         wait = auth.paused_for(who)
         if wait:
+            self._event(scope, str(form.get("username", ""))[:40], None, "rate_limited", "POST /login", f"wait {wait}s")
             return await self._fail(send, is_json, 429, f"Too many tries. Wait {wait} seconds, then try again.", nxt)
         who_ok = auth.authenticate(str(form.get("username", "")), str(form.get("password", "")))
         if not who_ok:
+            self._event(scope, str(form.get("username", ""))[:40], None, "login_failed", "POST /login")
             auth.failed(who)
             left = 5 - len(auth.failures.get(who, []))
             msg = "That username or password is not right." + (f" {left} tries left before a short pause." if 0 < left <= 2 else "")
@@ -367,13 +374,23 @@ class LoginGate:
 
         auth.succeeded(who)
         name, role = who_ok
+        self._event(scope, name, role, "login", "POST /login")
         if role == VIEWER:
             nxt = "/"   # a viewer has only one page
         token, seconds = auth.make_token(remember, user=name)
-        cookie = f"{COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax" + (f"; Max-Age={seconds}" if remember else "")
+        https = scope.get("scheme") == "https" or _header(scope, b"x-forwarded-proto").split(",")[0].strip() == "https"
+        cookie = (f"{COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax" + ("; Secure" if https else "")
+                  + (f"; Max-Age={seconds}" if remember else ""))
         if is_json:
             return await self._json(send, 200, {"ok": True, "next": nxt, "role": role}, cookie=cookie)
         return await self._redirect(send, nxt, cookie=cookie)
+
+    def _event(self, scope, user, role, kind, target, detail=""):
+        if self.on_event:
+            try:
+                self.on_event(user, role, kind, target, (scope.get("client") or ("?",))[0], detail)
+            except Exception:
+                pass    # the audit log must never break a sign-in
 
     async def _fail(self, send, is_json, status, message, nxt):
         if is_json:

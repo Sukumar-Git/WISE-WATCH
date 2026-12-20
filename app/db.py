@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts);
 CREATE INDEX IF NOT EXISTS idx_events_obj ON events(object, colour);
 CREATE INDEX IF NOT EXISTS idx_events_cam ON events(camera, ts);
+CREATE INDEX IF NOT EXISTS idx_events_obj_ts ON events(object, ts);
 CREATE INDEX IF NOT EXISTS idx_events_track ON events(track_uid);
 CREATE INDEX IF NOT EXISTS idx_events_source ON events(source, ts);
 
@@ -51,6 +52,9 @@ CREATE TABLE IF NOT EXISTS tracks (
     first_event INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_tracks_cam ON tracks(camera, first_ts);
+CREATE INDEX IF NOT EXISTS idx_tracks_follow_first ON tracks(camera, object, first_ts);
+CREATE INDEX IF NOT EXISTS idx_tracks_follow_last ON tracks(camera, object, last_ts);
+CREATE INDEX IF NOT EXISTS idx_tracks_obj_ts ON tracks(object, first_ts);
 
 CREATE TABLE IF NOT EXISTS stats (
     camera      TEXT NOT NULL,
@@ -149,6 +153,8 @@ class Database:
                     self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
         self.conn.execute("CREATE INDEX IF NOT EXISTS idx_events_action ON events(action)")
         self.conn.execute("CREATE INDEX IF NOT EXISTS idx_events_plate ON events(plate)")
+        # the dashboard's 24-hour numbers read only this index, never the big table itself
+        self.conn.execute("CREATE INDEX IF NOT EXISTS idx_events_cover ON events(ts, object, action)")
 
     # --- low level ------------------------------------------------------------
     def execute(self, sql: str, params: tuple | list = ()) -> sqlite3.Cursor:

@@ -1,5 +1,5 @@
 /* WiseWatch comfort settings for the people who sit in front of the cameras.
-   One small menu (the "Aa" button at the top) with: language, text size, high contrast, less movement,
+   One small menu (the "Aa" button at the top) with: language, theme (light, dark or follow the computer), text size, high contrast, less movement,
    spoken alerts and an alert sound. Each person's choices stay in this browser only.
 
    Other scripts use window.WWA:
@@ -20,6 +20,7 @@
   var prefs = {
     size: root.dataset.size || "md",
     contrast: root.dataset.contrast || "normal",
+    theme: root.dataset.themePref || "system",
     motion: root.dataset.motion || "auto",
     speak: get("ww-speak") === "1",
     sound: get("ww-sound") === "1",
@@ -151,6 +152,23 @@
     pop.append(radioGroup("lang", t("Language"),
       [{ value: "en", text: "English", lang: "en" }, { value: "te", text: "తెలుగు", lang: "te" }, { value: "hi", text: "हिन्दी", lang: "hi" }],
       I.lang, function (v) { I.setLang(v); }));
+
+    var THEME_ICONS = {
+      light: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+      dark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+      system: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+    };
+    var themeGroup = radioGroup("theme", t("Theme"),
+      [{ value: "light", text: t("Light") }, { value: "dark", text: t("Dark") }, { value: "system", text: t("System") }],
+      prefs.theme, function (v) { prefs.theme = v; if (window.WWTheme) window.WWTheme.apply(v); else set("ww-theme", v); });
+    themeGroup.querySelectorAll("label").forEach(function (lab, i) {
+      var key = ["light", "dark", "system"][i], inner = lab.firstChild;
+      var wrap = el("span", { class: "th-ic" });
+      wrap.innerHTML = THEME_ICONS[key];
+      wrap.append(inner);
+      lab.append(wrap);
+    });
+    pop.append(themeGroup);
 
     pop.append(radioGroup("size", t("Text size"),
       [{ value: "md", text: t("Normal"), cls: "sz-md" }, { value: "lg", text: t("Large"), cls: "sz-lg" }, { value: "xl", text: t("Extra large"), cls: "sz-xl" }],

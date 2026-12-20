@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WiseWatch: search your CCTV and catch unusual activity</title>
   <meta name="description" content="WiseWatch watches your CCTV cameras on this computer: search the footage in plain words, read number plates, flag running, falls, bags left behind and loitering, and get a WhatsApp ping when it matters.">
-  <meta name="theme-color" content="#06080B">
+  <meta name="theme-color" content="#FCFDFE">
   <meta name="page-type" content="software">
   <meta name="site-kind" content="software">
-  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/img/favicon.png" type="image/png">
   <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css">
-  <link rel="stylesheet" href="/static/access.css">
+  <link rel="stylesheet" href="/static/style.css?v=theme4">
+  <link rel="stylesheet" href="/static/access.css?v=theme4">
   <script src="/static/boot.js"></script>
   <script>try { if (localStorage.getItem("ww-side") === "slim") document.documentElement.classList.add("slim"); } catch (e) {}</script>
 </head>
@@ -22,11 +22,7 @@
   <aside class="side" id="side" aria-label="Main menu">
     <div class="side-top">
       <a class="brand" href="#overview" data-go="overview" aria-label="WiseWatch overview">
-        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
-          <rect x="2.5" y="2.5" width="27" height="27" rx="8" fill="none" stroke="currentColor" stroke-width="2"/>
-          <path d="M7 16s3.4-6 9-6 9 6 9 6-3.4 6-9 6-9-6-9-6Z" fill="none" stroke="currentColor" stroke-width="2"/>
-          <circle cx="16" cy="16" r="2.6" fill="currentColor"/>
-        </svg>
+        <img class="mark" src="/static/img/wisewatch-mark-sm.png" width="36" height="19" alt="" decoding="async">
         <span class="brand-name">WiseWatch</span>
       </a>
       <button class="icon-btn side-close" id="sideClose" type="button" aria-label="Close the menu">
@@ -73,6 +69,10 @@
       <button class="tab" role="tab" id="tab-ask" aria-controls="panel-ask" data-tab="ask" data-key="9">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H9l-5 4v-14Z"/><path d="M8.5 10.5h7"/></svg>
         <span class="tab-text">Ask &amp; metrics</span><kbd>9</kbd>
+      </button>
+      <button class="tab" role="tab" id="tab-alerts" aria-controls="panel-alerts" data-tab="alerts" data-key="0">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 19.5h18.4L12 3Z"/><path d="M12 10v4.5M12 17.2v.1"/></svg>
+        <span class="tab-text">Alerts &amp; reports</span><kbd>0</kbd>
       </button>
     </nav>
 
@@ -131,6 +131,7 @@
             <p class="menu-title">Signed in as <span id="userName">admin</span></p>
             <p class="menu-text" id="userText">Your login lives in the .env file.</p>
             <div class="menu-actions">
+              <button class="btn btn-sm" id="tourBtn" type="button">Replay the tour</button>
               <a class="btn btn-sm" id="logoutBtn" href="/logout">Sign out</a>
             </div>
           </div>
@@ -217,6 +218,10 @@
             <span class="muted" id="resCount"></span>
           </div>
           <p class="hint" id="resHint" hidden></p>
+          <p class="hint" id="weakRow" hidden>
+            <span id="weakText"></span>
+            <button class="btn btn-sm" id="weakBtn" type="button">Show weaker matches</button>
+          </p>
           <div class="closer" id="closer" hidden>
             <p id="closerText"></p>
             <button class="btn btn-sm" id="closerBtn" type="button">Look closer</button>
@@ -455,6 +460,92 @@
           <div class="p2-people" id="p2People"></div>
           <div class="grid" id="p2Reid"></div>
         </section>
+        <!-- ALERTS & REPORTS (R3) -->
+        <section class="panel" id="panel-alerts" role="tabpanel" aria-labelledby="tab-alerts" hidden>
+          <div class="panel-head row">
+            <div>
+              <h2>Live alerts and evidence</h2>
+              <p class="lead">Watch a webcam or an RTSP camera, draw a zone, and get an alert the moment someone steps into it. Each alert keeps frames, a video clip and its SHA-256 hash, and you can save everything as a PDF report. All of it runs in this browser.</p>
+            </div>
+            <div class="r1-chips">
+              <span class="pill" id="r3Status"><span class="dot"></span><span class="pill-text">Not connected</span></span>
+              <span class="pill"><span class="dot ok"></span><span class="pill-text" id="r3Fpsout">Idle</span></span>
+            </div>
+          </div>
+          <div class="r1-grid">
+            <div class="r1-card r1-player">
+              <div class="r1-head">
+                <div class="r1-tools">
+                  <select id="r3Source" aria-label="Video source">
+                    <option value="webcam">Webcam</option>
+                    <option value="whep">RTSP camera (via WebRTC gateway)</option>
+                    <option value="url">Video address</option>
+                    <option value="sample">Sample video as a live camera</option>
+                  </select>
+                  <span id="r3CamWrap"><select id="r3Cam" aria-label="Which camera"><option value="">Default camera</option></select></span>
+                  <button class="btn btn-primary btn-sm" id="r3Start" type="button">Start</button>
+                  <button class="btn btn-sm" id="r3Demo" type="button" title="Sample courtyard video, walkway zone and a person-enters rule">Run the demo</button>
+                </div>
+                <div class="r1-tools">
+                  <button class="btn btn-sm" id="r3ZoneDraw" type="button" title="Click points on the picture, double-click to finish">Draw zone</button>
+                  <button class="btn btn-sm btn-ghost" id="r3ZoneClear" type="button">Clear zone</button>
+                </div>
+              </div>
+              <label class="r3-url" id="r3UrlWrap" hidden><span class="muted">Address</span> <input type="text" id="r3Url" autocomplete="off" spellcheck="false"></label>
+              <div class="r1-stage r3-stage" id="r3Stage">
+                <video id="r3Player" playsinline muted></video>
+                <canvas id="r3Overlay"></canvas>
+                <div class="r1-empty" id="r3Empty">Press <b>Start</b> for your webcam, or <b>Run the demo</b> to try it with a sample video.</div>
+                <div class="r1-hint" id="r3ZoneHint" hidden>Click to add points. Double-click or press Enter to finish. Esc cancels.</div>
+              </div>
+              <p class="hint r3-help">RTSP cameras: browsers cannot open <code>rtsp://</code> directly. Run a free gateway such as go2rtc or MediaMTX on this computer or your network. It turns the camera into a WebRTC (WHEP) address that you paste above. The picture goes camera, gateway, this browser, and no further.</p>
+            </div>
+            <div class="r1-card r1-search">
+              <h3>Alert rule</h3>
+              <label class="r3-field">Name <input type="text" id="r3RuleName" value="Zone entry"></label>
+              <p class="r1-label">Object</p>
+              <div class="r1-classes" id="r3Classes"></div>
+              <div class="r1-two">
+                <label>Alert when it <select id="r3Trigger"><option value="enter">enters the zone</option><option value="dwell">stays in the zone</option></select></label>
+                <label id="r3DwellWrap" hidden>For at least (s) <input type="number" id="r3Dwell" min="1" step="1" value="5"></label>
+              </div>
+              <div class="r1-two">
+                <label>Quiet time per object (s) <input type="number" id="r3Cooldown" min="0" step="1" value="5"></label>
+                <label>Checks per second <select id="r3Fps"><option>2</option><option selected>4</option><option>6</option></select></label>
+              </div>
+              <div class="r1-two">
+                <label>Minimum confidence <span id="r3ConfOut" class="muted">40%</span><input type="range" id="r3Conf" min="25" max="90" step="5" value="40"></label>
+                <label>Clip length (s) <input type="number" id="r3Clip" min="3" max="60" step="1" value="8"></label>
+              </div>
+              <label class="r1-toggle"><input type="checkbox" id="r3Armed" checked> Alerts armed</label>
+            </div>
+          </div>
+          <div class="r1-grid">
+            <div class="r1-card">
+              <div class="r1-head">
+                <h3>Alerts <span class="muted" id="r3AlertCount">No alerts yet</span></h3>
+                <div class="r1-tools">
+                  <button class="btn btn-primary btn-sm" id="r3Report" type="button" disabled>Export report (PDF)</button>
+                  <button class="btn btn-sm" id="r3Manifest" type="button" disabled>Evidence file (JSON)</button>
+                  <button class="btn btn-sm btn-ghost" id="r3Clear" type="button">Clear</button>
+                </div>
+              </div>
+              <p class="muted r3-small" id="r3ReportHash"></p>
+              <ol class="r1-results r3-alerts" id="r3Alerts" aria-live="polite"></ol>
+            </div>
+            <div class="r1-card">
+              <h3>Check a clip</h3>
+              <p class="hint">Pick a video file. WiseWatch hashes it again and tells you if it is exactly the clip of one of these alerts.</p>
+              <input type="file" id="r3Check" accept="video/*">
+              <p class="r3-check" id="r3CheckOut" aria-live="polite"></p>
+              <h3 class="r3-gap">Network check</h3>
+              <div id="r3Net"></div>
+              <p class="hint">Open the browser's developer tools, Network tab, and watch it while an alert fires. You will see no video leave this page.</p>
+            </div>
+          </div>
+        </section>
+
+
 
       </div>
 
@@ -534,5 +625,6 @@
   <script src="/static/i18n.js"></script>
   <script src="/static/access.js"></script>
   <script src="/static/app.js"></script>
+  <script src="/static/onboarding.js"></script>
 </body>
 </html>

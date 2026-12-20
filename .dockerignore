@@ -1,0 +1,15 @@
+.git
+.venv
+.venv-*
+**/__pycache__
+.pytest_cache
+.env
+*.log
+tests
+data/wisewatch.db*
+data/uploads
+data/session.key
+data/access_log.jsonl
+data/snapshots/*
+!data/snapshots/sample/
+models/clip_b32_datacomp.ts

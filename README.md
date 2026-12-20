@@ -43,6 +43,9 @@ On Mac or Linux, run `./start.sh` in a terminal instead.
 
 ## What you see
 
+- **Light, dark or system:** open the **Aa** button at the top (it is on the login page too) and pick
+  **Light**, **Dark** or **System**. System follows your computer and changes by itself when your computer
+  switches at sunset. The choice is kept in this browser only.
 - **Login page:** the cameras stay locked until you sign in. Tick "Keep me signed in" to stay in
   for 30 days, otherwise you are asked again after 12 hours. Sign out from the round button at
   the top right. Five wrong passwords in a row pause sign-in for a minute.
@@ -53,6 +56,10 @@ On Mac or Linux, run `./start.sh` in a terminal instead.
 - **Search:** type plain words. Try `red bike at the main gate`, `person with a backpack`,
   `man with a dog`, `car with plate KA01`, `people in the parking after 6pm`.
   If nothing is found, **Look closer** checks the last few seconds of video for that word.
+  Search also understands: `red car or blue car`, `cars not in the parking`, `vehicles other than trucks`,
+  `person without helmet`, `person with no bag`, `car not red`, `2 hours ago`, `in the last hour`,
+  `this morning`, `at 3 o'clock`, `after six pm`, and a lone place word (`gate` finds `main gate`).
+  The yellow chips under the box show exactly what it understood.
 - **Unusual:** every running, fall, bag left behind and loitering event, with filters.
 - **Live Watch:** say what to watch for, like `bag left behind`. WiseWatch pings you when it happens.
 - **Night Report:** busiest hours and anything unusual. It runs by itself each night, or press **Run now**.
@@ -94,6 +101,26 @@ The first start after this update downloads the CLIP model once (about 300 MB, f
 GitHub release) into `models/`. The pill at the top of **Ask & metrics** shows the progress.
 
 Python: use **3.12** (3.11 and 3.13 also work). Python 3.14 is too new for PyTorch on Windows.
+
+---
+
+## Phase 3 (MC-3): R3 Alerts and reports
+
+One more view under **Phase 2**: **Alerts & reports** (key **0**). It turns a live picture into evidence.
+
+- **Live source:** your **webcam**, an **RTSP camera**, a video address, or **Run the demo** (a sample video
+  played like a live camera). Browsers cannot open `rtsp://` themselves, so run a small gateway
+  (go2rtc or MediaMTX) next to the camera and paste its WebRTC (WHEP) address.
+- **Rule:** draw a zone on the picture, then choose **enters the zone** or **stays N seconds**, and which
+  object (person, car, ...). Every alert beeps, flashes and is listed with its time.
+- **Evidence:** each alert keeps frames from 2 s before, at the alert (with the box) and 2 s and 4 s after,
+  plus a short WebM clip. Each clip and frame gets a SHA-256 hash (SubtleCrypto).
+- **Export report (PDF):** a summary page, then one page per alert with the frames, timestamps, rule,
+  clip name and hash. **Evidence JSON** saves the same facts as data.
+- **Check a clip:** pick a clip file. It is hashed again and compared with this session's alerts, so a
+  changed file is reported as "No match".
+- **No video upload:** detection, clips, hashes and the PDF all happen in the page. The **Network check**
+  box counts the page's requests and shows "0 bytes of video uploaded".
 
 ---
 
@@ -145,6 +172,40 @@ Sightings and pictures older than `storage: keep_days` (30 by default) are clean
 
 ---
 
+## Deploy it (server or Docker)
+
+WiseWatch runs the same way on a laptop and on a server. Before other people can reach it:
+
+1. **Set your own password.** Copy `.env.example` to `.env` and set `WISEWATCH_PASSWORD` (and
+   `WISEWATCH_USERNAME`). WiseWatch refuses to start on a non-local address (`WISEWATCH_HOST=0.0.0.0`) while the
+   built-in password is still in use.
+2. **Turn the demo off:** `demo: enabled: false` in `config.yaml`, and point `cameras:` at your real cameras.
+3. **Put HTTPS in front** (Caddy, nginx or a cloud load balancer) and set `FORWARDED_ALLOW_IPS=` to the proxy's
+   address. Behind HTTPS the sign-in cookie is marked `Secure`. Live pictures are a stream, so turn proxy
+   buffering off for `/api/cameras/` and for `/ws` (websocket upgrade).
+4. **Start it:**
+
+```
+docker compose up --build -d
+```
+
+The container needs no browser, keeps the database, pictures and uploads in the `data` volume and the CLIP model
+in the `models` volume, and answers `GET /healthz` (no login, no private data) for Docker, load balancers and
+uptime checks. Without Docker: `WISEWATCH_HOST=0.0.0.0 python -m app` after `pip install -r requirements.txt`.
+
+Environment settings (they win over `config.yaml`): `WISEWATCH_HOST`, `WISEWATCH_PORT`, `WISEWATCH_NO_BROWSER=1`,
+`WISEWATCH_NO_CLIP=1` (skip the picture-embedding search on a very small server), `FORWARDED_ALLOW_IPS`.
+
+Back up the `data` volume (`wisewatch.db`, `snapshots/`, `session.key`). The database is cleaned every night
+(`storage: keep_days`), so it stays small on a real deployment.
+
+Speed notes for a server: pages and API answers are compressed, the dashboard numbers are kept for 5 seconds,
+the search table of the picture-embedding search grows as new objects are seen instead of being rebuilt,
+and the busy queries have indexes. A few seconds after the very first start the CLIP search table is built once
+(about 6 seconds for 75,000 objects); after that, questions take well under a second.
+
+---
+
 ## How it works
 
 1. **YOLO11** (bundled in `models/`) finds people, vehicles, bags and animals in each frame.
@@ -156,6 +217,27 @@ Sightings and pictures older than `storage: keep_days` (30 by default) are clean
 7. Search turns your words into filters (thing, colour, place, time, plate). No chatbot is used.
 
 All model files are already in the `models` folder, so nothing downloads during a demo.
+
+---
+
+## Protecting streams and recordings
+
+Every live picture is **stamped with the name of the person watching and the time**, tiled over the
+whole picture. Each person gets their own stamped copy (the camera's own picture is not changed), so if
+a screen recording or phone photo leaks, it shows whose login it came from. This applies to the camera
+wall, the big camera view and the viewer page.
+
+- **Who watched what:** every time a login opens a live camera or a saved recording, WiseWatch notes
+  the name, the camera, the time and the address. Admins can read the list at `/api/protection`
+  (it also shows how many live pictures each login has open). The file is `data/access_log.jsonl`.
+- **Limit per login:** one login can hold `max_streams_per_user` live pictures open at once (10 by default).
+  More than that is refused with "429", so one stolen login cannot pull every camera many times over.
+- **Recordings:** sent so that browsers and proxies keep no copy, and the video player's download button
+  is hidden. Viewers cannot open recordings at all.
+- **Settings:** the `protection:` block in `config.yaml` switches each part on or off.
+
+Honest limit: nothing can stop someone from filming their own screen. The stamp is there so that a
+leak can be traced, not prevented. The hidden download button is a courtesy, not a lock.
 
 ---
 

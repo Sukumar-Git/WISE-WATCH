@@ -22,6 +22,7 @@ import shutil
 from fastapi import Body, FastAPI, File, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 
 from . import demo
 from .auth import Auth, LoginGate
@@ -29,7 +30,9 @@ from .actions import LABELS as ACTION_LABELS
 from .config import ROOT, Camera, load_settings
 from .db import Database
 from .follow import follow as follow_path
+from .guard import Guard, RateLimiter
 from .notify import Notifier
+from .protect import NO_COPY_HEADERS, Protection
 from .query import QueryParser, describe
 from .report import build_report, save_report
 from .search import search as run_search
@@ -95,6 +98,7 @@ class State:
         self.tagger = None
         self.uploads: dict = {}  # camera id -> worker reading an uploaded video once
         self.auth: Auth | None = None
+        self.protect: Protection | None = None   # watermark, access log and stream limit (app/protect.py)
         self.clip = None       # phase 2: CLIP for 'ask in words' and re-identification
         self.embedder = None
         self.acc_job: dict = {}
@@ -154,6 +158,7 @@ def start_everything(settings=None, start_cameras: bool = True, detector=None):
                 image_size=int(s.get("model", "image_size", default=640)),
                 device=str(s.get("model", "device", default="cpu")),
                 classes=s.get("model", "classes", default=[]) or None,
+                class_confidence=s.get("model", "class_confidence", default={}) or None,
                 budget_ms=budget)
         except Exception as exc:
             S.model_error = str(exc)
@@ -307,7 +312,60 @@ def _live_camera(cam_id: str) -> bool:
     return cam_id not in S.uploads and S.settings is not None and S.settings.camera(cam_id) is not None
 
 
-app.add_middleware(LoginGate, get_auth=_auth, login_page=STATIC / "login.html", live_camera=_live_camera)
+def _protect() -> Protection:
+    """Watermark, access log and stream limit. Made from config.yaml (protection:) the first time it is needed."""
+    if S.protect is None:
+        S.protect = Protection(S.settings)
+    return S.protect
+
+
+def _who(request: Request) -> tuple[str, str, str]:
+    """(login name, role, address) of whoever is asking, as the login gate saw them."""
+    client = request.scope.get("client") or ("", 0)
+    return request.scope.get("ww_user") or "guest", request.scope.get("ww_role") or "?", client[0]
+
+
+def _rate_limits() -> dict:
+    get = S.settings.get if S.settings is not None else (lambda *k, default=None: default)
+    return {"write": int(get("protection", "rate_limit_changes_per_minute", default=60) or 0),
+            "heavy": int(get("protection", "rate_limit_searches_per_minute", default=120) or 0)}
+
+
+def _audit(user, role, kind, target, ip="", detail=""):
+    _protect().log(user, role, kind, target, ip, detail)
+
+
+# order matters: the one added first is the innermost. Guard (audit + 429) sits inside the login gate, so it knows who is asking.
+app.add_middleware(Guard, limiter=RateLimiter(_rate_limits), audit=_audit)
+app.add_middleware(LoginGate, get_auth=_auth, login_page=STATIC / "login.html", live_camera=_live_camera,
+                   on_event=_audit)
+
+
+class _SmartGzip:
+    """Shrinks pages, scripts, styles and API answers (the dashboard script goes from 77 KB to about 20 KB over
+    the network). Live pictures, videos, fonts, models and the websocket are never touched: they are already
+    compressed, or must reach the browser frame by frame."""
+
+    TEXT = (".js", ".mjs", ".css", ".html", ".json", ".svg", ".txt")
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.gzip = GZipMiddleware(inner, minimum_size=1024, compresslevel=5)
+
+    def wanted(self, path: str) -> bool:
+        if path == "/" or path == "/login":
+            return True
+        if path.startswith("/static/"):
+            return path.endswith(self.TEXT)
+        return path.startswith("/api/") and not path.endswith(("/stream", "/frame.jpg"))
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and self.wanted(scope.get("path", "/")):
+            return await self.gzip(scope, receive, send)
+        return await self.inner(scope, receive, send)
+
+
+app.add_middleware(_SmartGzip)
 
 
 def _decorate(ev: dict) -> dict:
@@ -407,63 +465,98 @@ def live_feed(limit: int = Query(25, ge=1, le=40)):
     return rows
 
 
+_overview = {"at": 0.0, "v": None, "db": None}
+
+
 @app.get("/api/overview")
 def overview():
-    """Numbers for the top of the dashboard: last 24 hours."""
-    since = time.time() - 86400
-    hours = S.db.query(
-        "SELECT CAST(ts/3600 AS INTEGER)*3600 AS hour_ts, COUNT(*) n FROM events WHERE ts >= ? "
-        "GROUP BY hour_ts ORDER BY hour_ts",
-        (since,))
-    by_obj = S.db.query("SELECT object, COUNT(*) n FROM events WHERE ts >= ? GROUP BY object ORDER BY n DESC",
-                        (since,))
+    """Numbers for the top of the dashboard: last 24 hours. One pass over one index, and kept for 5 seconds
+    (every open dashboard asks, and the numbers do not change faster than that)."""
+    now = time.time()
+    if _overview["v"] is not None and _overview["db"] is S.db and now - _overview["at"] < 5:
+        return _overview["v"]
+    since = now - 86400
+    grid = S.db.query(
+        "SELECT CAST(ts/3600 AS INTEGER)*3600 AS hour_ts, object, COUNT(*) n, "
+        "SUM(CASE WHEN action IS NOT NULL THEN 1 ELSE 0 END) AS unusual FROM events WHERE ts >= ? "
+        "GROUP BY hour_ts, object", (since,))
+    per_hour: dict = {}
+    per_obj: dict = {}
+    unusual = 0
+    for r in grid:
+        per_hour[r["hour_ts"]] = per_hour.get(r["hour_ts"], 0) + r["n"]
+        per_obj[r["object"]] = per_obj.get(r["object"], 0) + r["n"]
+        unusual += r["unusual"] or 0
+    hours = [{"hour_ts": h, "n": n} for h, n in sorted(per_hour.items())]
+    by_obj = [{"object": o, "n": n} for o, n in sorted(per_obj.items(), key=lambda kv: -kv[1])]
     people = S.db.one("SELECT COUNT(*) n FROM tracks WHERE object='person' AND first_ts >= ?", (since,))["n"]
     alerts = S.db.one("SELECT COUNT(*) n FROM alerts WHERE ts >= ?", (since,))["n"]
-    unusual = S.db.one("SELECT COUNT(*) n FROM events WHERE action IS NOT NULL AND ts >= ?", (since,))["n"]
     plates = S.db.one("SELECT COUNT(DISTINCT plate) n FROM events WHERE plate IS NOT NULL AND ts >= ?", (since,))["n"]
-    return {"hours": hours, "by_object": by_obj, "people": people, "alerts": alerts, "unusual": unusual,
-            "plates": plates, "events": sum(r["n"] for r in hours)}
+    out = {"hours": hours, "by_object": by_obj, "people": people, "alerts": alerts, "unusual": unusual,
+           "plates": plates, "events": sum(per_hour.values())}
+    _overview.update(v=out, at=now, db=S.db)
+    return out
 
 
 # ---------------------------------------------------------------- cameras
 @app.get("/api/cameras/{cam_id}/frame.jpg")
-def camera_frame(cam_id: str):
+async def camera_frame(cam_id: str, request: Request):
     w = S.workers.get(cam_id)
     if w:
         w.viewed_ts = time.time()
     if not w or not w.latest_jpeg:
         raise HTTPException(404, "No picture from this camera yet")
-    return Response(w.latest_jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+    user, _, _ = _who(request)
+    jpg = await asyncio.to_thread(_protect().stamp, w.latest_jpeg, user)   # this person's name and the time on it
+    return Response(jpg, media_type="image/jpeg", headers=NO_COPY_HEADERS)
 
 
 @app.get("/api/cameras/{cam_id}/stream")
-async def camera_stream(cam_id: str):
+async def camera_stream(cam_id: str, request: Request):
     w = S.workers.get(cam_id)
     if not w:
         raise HTTPException(404, "Unknown camera")
+    prot = _protect()
+    user, role, ip = _who(request)
+    if not prot.open_stream(user):
+        prot.log(user, role, "stream_refused", cam_id, ip, f"more than {prot.max_streams} live streams open")
+        raise HTTPException(429, "Too many live pictures are open for this login. Close one and try again.")
+    prot.log(user, role, "stream", cam_id, ip)
 
     async def frames():
         last = None
-        while True:
-            w.viewed_ts = time.time()  # tells the camera that somebody is watching
-            jpg = w.latest_jpeg
-            if jpg is not None and jpg is not last:
-                last = jpg
-                yield b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + str(len(jpg)).encode() + b"\r\n\r\n" + jpg + b"\r\n"
-            await asyncio.sleep(0.08)
+        try:
+            while True:
+                w.viewed_ts = time.time()  # tells the camera that somebody is watching
+                jpg = w.latest_jpeg
+                if jpg is not None and jpg is not last:
+                    last = jpg
+                    out = await asyncio.to_thread(prot.stamp, jpg, user)   # a copy stamped for this viewer only
+                    yield b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + str(len(out)).encode() + b"\r\n\r\n" + out + b"\r\n"
+                await asyncio.sleep(0.08)
+        finally:
+            prot.close_stream(user)   # runs when the browser closes the picture, so the count never leaks
 
-    return StreamingResponse(frames(), media_type="multipart/x-mixed-replace; boundary=frame")
+    return StreamingResponse(frames(), media_type="multipart/x-mixed-replace; boundary=frame", headers=NO_COPY_HEADERS)
 
 
 @app.get("/media/{cam_id}")
-def camera_video(cam_id: str):
+def camera_video(cam_id: str, request: Request):
     cam = S.settings.camera(cam_id)
     if not cam or not cam.is_file:
         raise HTTPException(404, "This camera has no video file")
     path = Path(cam.resolved_source())
     if not path.exists():
         raise HTTPException(404, "Video file not found")
-    return FileResponse(path)
+    user, role, ip = _who(request)
+    _protect().log(user, role, "recording", cam_id, ip)   # who opened this saved video, and when
+    return FileResponse(path, headers=NO_COPY_HEADERS)
+
+
+@app.get("/api/protection")
+def protection_status(limit: int = Query(50, ge=1, le=200)):
+    """Admins only (the login gate refuses viewers): what protection is on, streams open now, and who watched what."""
+    return _protect().status(limit)
 
 
 # ---------------------------------------------------------------- events + search
@@ -547,7 +640,8 @@ def look_closer(body: dict = Body(...)):
 @app.get("/api/search")
 def search(q: str = Query("", max_length=300), limit: int = Query(60, ge=1, le=300),
            scope: str = Query("all", pattern="^(all|live|videos)$"), camera: str | None = Query(None, max_length=40),
-           min_conf: float = Query(0.0, ge=0, le=1), sort: str = Query("newest", pattern="^(newest|confident)$")):
+           min_conf: float | None = Query(None, ge=0, le=1),   # empty = hide weak matches, 0 = show them all
+           sort: str = Query("newest", pattern="^(newest|confident)$")):
     res = run_search(S.db, S.parser, q, limit=limit, scope=scope, camera=camera, min_conf=min_conf, sort=sort,
                      upload_ids=set(S.uploads))
     res["results"] = [_decorate(r) for r in res["results"]]
@@ -664,9 +758,22 @@ def people(limit: int = Query(40, le=200)):
     return rows
 
 
+_follow_cache: dict = {}
+
+
 @app.get("/api/follow-examples")
 def follow_examples(limit: int = Query(6, le=20)):
-    """People from the last day whose path crosses more than one camera, best examples first."""
+    """People from the last day whose path crosses more than one camera, best examples first.
+    Working this out follows up to 400 people, so the answer is kept for a minute."""
+    hit = _follow_cache.get(limit)
+    if hit and hit[2] is S.db and time.time() - hit[0] < 60:
+        return hit[1]
+    out = _follow_examples(limit)
+    _follow_cache[limit] = (time.time(), out, S.db)
+    return out
+
+
+def _follow_examples(limit: int) -> list[dict]:
     since = time.time() - 86400
     rows = S.db.query(
         "SELECT t.*, e.id AS event_id FROM tracks t JOIN events e ON e.id = t.first_event "
@@ -1019,8 +1126,9 @@ _mount()
 def run():
     import uvicorn
     s = load_settings()
-    host = str(s.get("app", "host", default="127.0.0.1"))
-    port = int(s.get("app", "port", default=8000))
+    # WISEWATCH_HOST / WISEWATCH_PORT win over config.yaml: a container or a server sets them without editing files
+    host = os.environ.get("WISEWATCH_HOST") or str(s.get("app", "host", default="127.0.0.1"))
+    port = int(os.environ.get("WISEWATCH_PORT") or s.get("app", "port", default=8000))
     import socket
     probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
@@ -1032,6 +1140,12 @@ def run():
     finally:
         probe.close()
     auth = Auth(s)
+    if (host not in ("127.0.0.1", "localhost", "::1") and auth.enabled and auth.default_password
+            and os.environ.get("WISEWATCH_ALLOW_DEFAULT_PASSWORD") != "1"):
+        print("\n  WiseWatch will not start for other computers with the built-in password.\n"
+              "  Set WISEWATCH_PASSWORD (and WISEWATCH_USERNAME) in the .env file or the environment, then start again.\n"
+              "  (Only for a throw-away test: WISEWATCH_ALLOW_DEFAULT_PASSWORD=1 skips this check.)\n")
+        raise SystemExit(1)
     if not auth.enabled:
         who = "  Login is switched off in config.yaml (app: login: false).\n"
     elif auth.default_password:
@@ -1047,7 +1161,8 @@ def run():
     print(f"\n  WiseWatch is starting. Open http://127.0.0.1:{port} in your browser.\n"
           f"{who}"
           f"  Keep this window open. Press Ctrl+C to stop.\n")
-    uvicorn.run(app, host=host, port=port, log_level="warning")
+    uvicorn.run(app, host=host, port=port, log_level="warning", proxy_headers=True,
+                forwarded_allow_ips=os.environ.get("FORWARDED_ALLOW_IPS", "127.0.0.1"))
 
 
 if __name__ == "__main__":

@@ -18,6 +18,14 @@ model:
   weights: auto
   auto_limit_ms: 140         # "auto" drops to the small model if the medium one is slower than this per frame
   confidence: 0.35
+  # A stricter bar for things the model often invents (a rock or a shadow seen as a "dog").
+  # Things below their number are not recorded at all. Remove a line to use `confidence` for it.
+  class_confidence:
+    dog: 0.60
+    cat: 0.60
+    umbrella: 0.50
+    handbag: 0.50
+    suitcase: 0.50
   image_size: 640
   device: cpu                  # "cpu", or "0" for an NVIDIA GPU
   # Which things to keep. Empty list [] = keep every class your model knows.
@@ -38,6 +46,16 @@ unusual:
   bag_left_seconds: 30     # a bag still for this long with nobody near it is "left behind"
   bag_alone_share: 0.85
   loiter_max_move: 0.15
+
+# Protection for live pictures and saved recordings (see README: "Protecting streams and recordings")
+protection:
+  watermark: true            # stamp each viewer's login name and the time over every live picture they watch
+  access_log: true           # keep a list of who opened which camera or recording (data/access_log.jsonl)
+  max_streams_per_user: 10   # live pictures one login can hold open at once (0 = no limit)
+  # Every sign-in, sign-out, refusal and every action that changes something is written to the same log
+  # (admins read it at /api/protection). Too many requests in a minute from one login get "429".
+  rate_limit_changes_per_minute: 60    # adds, deletes, uploads, report runs (0 = no limit)
+  rate_limit_searches_per_minute: 120  # search, ask, follow (0 = no limit)
 
 uploads:
   max_mb: 800              # biggest video you can upload from the dashboard

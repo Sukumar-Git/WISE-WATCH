@@ -183,6 +183,8 @@ class Embedder:
         self.per_image_ms = 0.0
         self._mat = None  # cached matrix for searching
         self._mat_n = -1
+        self._mat_max = 0
+        self._mat_lock = threading.RLock()
         self._meta: dict = {}
 
     def start(self):
@@ -285,23 +287,17 @@ class Embedder:
                 "INSERT OR REPLACE INTO clip_embeds (track_uid, event_id, camera, object, source, ts, snap_key, crop, frame) "
                 "VALUES (?,?,?,?,?,?,?,?,?)", vals)
             self.db.conn.commit()
-        self._mat = None
         return len(rows)
 
-    def _matrix(self):
-        n = self.done()
-        if self._mat is not None and self._mat_n == n:
-            return self._mat
-        # the event and track facts ride along (colour, place, detector confidence) so a question can use them
-        rows = self.db.query(
-            "SELECT c.track_uid, c.event_id, c.camera, c.object, c.source, c.ts, c.snap_key, c.crop, c.frame, "
-            "e.colour AS colour, e.zone AS zone, COALESCE(t.conf, e.conf) AS det_conf "
-            "FROM clip_embeds c LEFT JOIN events e ON e.id = c.event_id LEFT JOIN tracks t ON t.track_uid = c.track_uid "
-            "WHERE c.crop IS NOT NULL")
-        if not rows:
-            self._mat, self._mat_n = ([], np.zeros((0, 512)), np.zeros((0, 512))), n
-            self._meta = {}
-            return self._mat
+    _MATRIX_SQL = (
+        "SELECT c.track_uid, c.event_id, c.camera, c.object, c.source, c.ts, c.snap_key, c.crop, c.frame, "
+        "e.colour AS colour, e.zone AS zone, COALESCE(t.conf, e.conf) AS det_conf "
+        "FROM clip_embeds c LEFT JOIN events e ON e.id = c.event_id LEFT JOIN tracks t ON t.track_uid = c.track_uid "
+        "WHERE c.crop IS NOT NULL")
+
+    @staticmethod
+    def _vectors(rows):
+        """crop and frame vectors of these rows as two float32 matrices."""
         if all(len(r["crop"]) == len(rows[0]["crop"]) == len(r["frame"]) for r in rows):
             # every vector has the same size: turn them all into numbers in one go (much quicker than one by one)
             crop = np.frombuffer(b"".join(r["crop"] for r in rows), dtype=np.float16).reshape(len(rows), -1).astype(np.float32)
@@ -309,14 +305,51 @@ class Embedder:
         else:
             crop = np.stack([_vec(r["crop"]) for r in rows])
             frame = np.stack([_vec(r["frame"]) for r in rows])
-        for r in rows:
-            r.pop("crop"), r.pop("frame")
-        # the same facts as plain arrays, so a question can pick a scope / object / colour in one vectorised step
-        self._meta = {k: np.array([r.get(k) or "" for r in rows], dtype=str)    # "" = not known
-                      for k in ("camera", "object", "source", "colour", "zone")}
-        self._meta["det"] = np.array([0.5 if r.get("det_conf") is None else float(r["det_conf"]) for r in rows])
-        self._mat, self._mat_n = (rows, crop, frame), n
-        return self._mat
+        return crop, frame
+
+    @staticmethod
+    def _facts(rows):
+        """The same facts as plain arrays, so a question can pick a scope / object / colour in one vectorised step."""
+        meta = {k: np.array([r.get(k) or "" for r in rows], dtype=str)    # "" = not known
+                for k in ("camera", "object", "source", "colour", "zone")}
+        meta["det"] = np.array([0.5 if r.get("det_conf") is None else float(r["det_conf"]) for r in rows])
+        return meta
+
+    def _matrix(self):
+        """The search table. Built once, then only the newly embedded objects are added to it: rebuilding
+        75,000 rows on every new camera sighting made every question take ten seconds."""
+        with self._mat_lock:
+            n = self.done()
+            if self._mat is not None and self._mat_n == n:
+                return self._mat
+            if self._mat is not None and n > self._mat_n:
+                newer = self.db.one("SELECT COUNT(*) AS n FROM clip_embeds WHERE rowid > ?", (self._mat_max,))["n"]
+                if newer == n - self._mat_n:                # rows were only added: append them
+                    fresh = self.db.query(self._MATRIX_SQL + " AND c.rowid > ?", (self._mat_max,))
+                    top = self.db.one("SELECT MAX(rowid) AS m FROM clip_embeds")["m"] or self._mat_max
+                    if fresh:
+                        rows0, crop0, frame0 = self._mat
+                        crop1, frame1 = self._vectors(fresh)
+                        for r in fresh:
+                            r.pop("crop"), r.pop("frame")
+                        meta1 = self._facts(fresh)
+                        self._meta = {k: np.concatenate([self._meta[k], meta1[k]]) for k in meta1}
+                        self._mat = (rows0 + fresh, np.vstack([crop0, crop1]), np.vstack([frame0, frame1]))
+                    self._mat_n, self._mat_max = n, top
+                    return self._mat
+            # first time, or rows were removed (nightly clean-up, tidy): build it all again
+            rows = self.db.query(self._MATRIX_SQL)
+            top = (self.db.one("SELECT MAX(rowid) AS m FROM clip_embeds") or {}).get("m") or 0
+            if not rows:
+                self._mat, self._mat_n, self._mat_max = ([], np.zeros((0, 512)), np.zeros((0, 512))), n, top
+                self._meta = {}
+                return self._mat
+            crop, frame = self._vectors(rows)
+            for r in rows:
+                r.pop("crop"), r.pop("frame")
+            self._meta = self._facts(rows)
+            self._mat, self._mat_n, self._mat_max = (rows, crop, frame), n, top
+            return self._mat
 
     # ---- R2: ask in words
     def ask(self, text: str, limit: int = 24, camera_words: dict[str, str] | None = None, scope: str | None = None,
@@ -360,7 +393,9 @@ class Embedder:
 
         # --- 2. what the words say, in the detector's terms
         first = ((rule or {}).get("items") or [{}])[0]
-        objs, colour = list(first.get("objects") or []), first.get("colour")
+        alts = first.get("alts") or []
+        objs = list(dict.fromkeys(list(first.get("objects") or []) + [o for a in alts for o in a.get("objects") or []]))
+        colour = None if alts else first.get("colour")        # "red car or blue car": no single colour to favour
         notes, class_filtered = [], False
         if objs:
             om = mask & np.isin(meta["object"], objs)
@@ -370,7 +405,8 @@ class Embedder:
                 notes.append({"code": "none_detected", "word": first.get("word") or objs[0]})
         words = set(re.findall(r"[a-z]+", text.lower()))
         generic = {"the", "camera", "cam", "near", "in", "at", "on"}
-        asked_zones = [z for z in zones if (set(z.lower().split()) - generic) & words]
+        not_zone = (rule or {}).get("not_zone")                # "not in the parking" must not favour the parking
+        asked_zones = [z for z in zones if (set(z.lower().split()) - generic) & words and z.lower() != not_zone]
         asked_cams = [c for c, name in (camera_words or {}).items() if (set(name.lower().split()) - generic) & words]
         place_asked = bool(asked_zones or asked_cams)
         idx = np.flatnonzero(mask)
