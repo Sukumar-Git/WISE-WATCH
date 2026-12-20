@@ -35,11 +35,13 @@ export async function buildIndex(url, { sampleFps = 4, conf = 0.35, onProgress =
   const tracker = new Tracker();
   const rows = [];
   const started = performance.now();
+  const at = k => Math.min(k * step, Math.max(0, duration - 0.05));
+  await seek(video, at(0));
   for (let k = 0; k < total; k++) {
     if (signal?.aborted) throw new DOMException("Stopped", "AbortError");
-    const t = Math.min(k * step, Math.max(0, duration - 0.05));
-    await seek(video, t);
-    const dets = await detect(video, W, H, { conf });
+    const t = at(k);
+    // detect() copies the picture before it first waits, so the video can move on to the next one meanwhile
+    const [dets] = await Promise.all([detect(video, W, H, { conf }), k + 1 < total ? seek(video, at(k + 1)) : null]);
     tracker.update(t, dets);
     for (const d of dets) rows.push({ t, ...d });
     onProgress((k + 1) / total, k + 1, total);
