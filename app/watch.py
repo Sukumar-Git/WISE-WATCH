@@ -21,6 +21,8 @@ log = logging.getLogger("wisewatch.watch")
 COMPANION_SECONDS = 10  # "person with a bag": the bag must be seen within 10 s of the person
 
 
+MAX_WATCH_TEXT = 300
+
 class LiveWatch:
     def __init__(self, settings, db: Database, parser: QueryParser, notifier: Notifier,
                  broadcast: Callable[[str, dict], None] | None = None, camera_names: dict | None = None):
@@ -36,15 +38,17 @@ class LiveWatch:
         self.sync_send = False  # tests set this so sending happens before the call returns
 
     # --- managing watches ----------------------------------------------------
-    def add(self, text: str) -> dict:
+    def add(self, text: str, owner: str | None = None, owner_role: str | None = None) -> dict:
         text = (text or "").strip()
         if not text:
             raise ValueError("Type what to watch for, for example: red bike at the main gate")
+        if len(text) > MAX_WATCH_TEXT:
+            raise ValueError(f"That is too long. Keep a watch under {MAX_WATCH_TEXT} characters.")
         rule = self.parser.parse(text)
         if not rule["items"] and not rule["zone"] and not rule["camera"]:
             raise ValueError("I could not find an object, colour or zone in that. Try: person at the main gate")
-        wid = self.db.add_watch(text, rule)
-        return {"id": wid, "text": text, "rule": rule}
+        wid = self.db.add_watch(text, rule, owner, owner_role)
+        return {"id": wid, "text": text, "rule": rule, "owner": owner}
 
     # --- checking events --------------------------------------------------------
     def on_event(self, ev: dict):
@@ -109,11 +113,16 @@ class LiveWatch:
             self.db.mark_watch_fired(w["id"], now)
 
         text = self.message(w, ev)
+        # a user's watch shows on that user's dashboard only; the shared WhatsApp/Telegram goes for admin watches
+        dashboard_only = w.get("owner_role") in ("operator", "viewer")
         alert = {"watch_id": w["id"], "event_id": ev["id"], "ts": now, "message": text,
-                 "channel": "whatsapp", "status": "sending", "detail": ""}
+                 "channel": "dashboard" if dashboard_only else "whatsapp",
+                 "status": "shown" if dashboard_only else "sending", "detail": ""}
         alert["id"] = self.db.add_alert(alert)
-        payload = {**alert, "watch_text": w["text"], "event": ev}
+        payload = {**alert, "watch_text": w["text"], "event": ev, "owner": w.get("owner")}
         self.broadcast("alert", payload)
+        if dashboard_only:
+            return
         if self.sync_send:
             self._send(alert["id"], text, ev, payload)
         else:

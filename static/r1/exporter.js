@@ -1,4 +1,5 @@
 // Exports a short clip around an event. First choice: ffmpeg.wasm (stream copy, fast, keeps quality).
+const tr = (s, v) => (globalThis.I18N ? globalThis.I18N.t(s, v) : s);
 // Fallback: record the clip while it plays (MediaRecorder, WebM), for browsers or files ffmpeg.wasm cannot take.
 import { FFmpeg } from "/static/vendor/ffmpeg/index.js";
 import { fetchFile, toBlobURL } from "/static/vendor/ffmpeg-util/index.js";
@@ -11,7 +12,7 @@ async function getFFmpeg(onStatus) {
   if (ff) return ff;
   if (!loading) {
     loading = (async () => {
-      onStatus("Loading ffmpeg.wasm (first export only)…");
+      onStatus(tr("Loading ffmpeg.wasm (first export only)…"));
       const f = new FFmpeg();
       await f.load({
         coreURL: await toBlobURL(`${CORE}/ffmpeg-core.js`, "text/javascript"),
@@ -31,12 +32,12 @@ async function withFFmpeg(file, key, start, end, onStatus) {
   const ext = (file.name.match(/\.[a-z0-9]+$/i)?.[0] || ".mp4").toLowerCase();
   const input = `in${ext}`;
   if (loadedKey !== key) {
-    onStatus("Reading the video…");
+    onStatus(tr("Reading the video…"));
     try { await f.deleteFile(input); } catch {}
     await f.writeFile(input, await fetchFile(file));
     loadedKey = key;
   }
-  onStatus("Cutting the clip…");
+  onStatus(tr("Cutting the clip…"));
   const out = `clip${ext === ".webm" ? ".webm" : ".mp4"}`;
   const code = await f.exec(["-ss", fmt(start), "-i", input, "-t", fmt(end - start), "-c", "copy",
     "-avoid_negative_ts", "make_zero", ...(out.endsWith(".mp4") ? ["-movflags", "+faststart"] : []), out]);
@@ -48,10 +49,10 @@ async function withFFmpeg(file, key, start, end, onStatus) {
 }
 
 async function withRecorder(url, start, end, onStatus) {
-  onStatus("Recording the clip while it plays…");
+  onStatus(tr("Recording the clip while it plays…"));
   const v = document.createElement("video");
   v.src = url; v.muted = true; v.playsInline = true;
-  await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error("Cannot read the video")); });
+  await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error(tr("Cannot read the video"))); });
   v.currentTime = start;
   await new Promise(r => v.addEventListener("seeked", r, { once: true }));
   const stream = v.captureStream ? v.captureStream() : v.mozCaptureStream();

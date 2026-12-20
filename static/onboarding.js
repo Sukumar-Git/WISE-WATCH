@@ -13,7 +13,7 @@
     { icon: "👋", title: "Welcome to WiseWatch", body: "Your cameras, searchable in plain words. This tour has 5 short steps.", tab: null },
     { icon: "📹", title: "See every camera", body: "Overview shows today's numbers and a live wall of all your cameras. Click a camera to open it bigger.", tab: "overview" },
     { icon: "🔎", title: "Search in plain words", body: "Type things like “red bike at the main gate”. Press Ctrl K from anywhere to search or jump to a view.", tab: "search" },
-    { icon: "🔔", title: "Know when it matters", body: "Unusual shows running, falls, bags left behind and loitering. Live Watch sends you a WhatsApp message for anything you ask it to watch for.", tab: "unusual" },
+    { icon: "🔔", title: "Know when it matters", body: "Unusual shows running, falls, bags left behind and loitering. Live Watch alerts you, on the dashboard or by WhatsApp, for anything you ask it to watch for.", tab: "unusual" },
     { icon: "Aa", title: "Make it comfortable", body: "The Aa button changes the language, theme, text size and spoken alerts. You can replay this tour from your profile menu.", tab: null },
   ];
 

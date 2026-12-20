@@ -20,6 +20,8 @@ const el = (tag, attrs = {}, ...kids) => {
   return e;
 };
 
+const tr = (s, v) => window.I18N.t(s, v);
+const objName = name => { const cap = name.charAt(0).toUpperCase() + name.slice(1), x = window.I18N.tc("object", cap); return x === cap ? name : x; };
 const CLASS_CHOICES = ["person", "car", "motorcycle", "bicycle", "truck", "bus", "backpack", "handbag", "suitcase", "dog"];
 const SAMPLES = ["courtyard.mp4", "courtyard_3x_speed_running_test.mp4", "main_gate.mp4"];
 // The two courtyard samples come from the same camera, so they share the "walkway" zone
@@ -38,11 +40,11 @@ const timeline = new Timeline($("#r1Timeline"), {
 
 // ---------- small UI helpers ----------
 function toast(msg, ms = 3200) {
-  if (window.WW) window.WW.toast("Timeline", msg, { ms, error: ms > 5000 });
+  if (window.WW) window.WW.toast(tr("Timeline"), msg, { ms, error: ms > 5000 });
 }
 const pad = n => String(n).padStart(2, "0");
 const clock = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
-const secs = s => s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${s.toFixed(1)} s`;
+const secs = s => s >= 60 ? tr("{m} min {s} s", { m: Math.floor(s / 60), s: Math.round(s % 60) }) : tr("{n} s", { n: s.toFixed(1) });
 function localInput(ms) { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; }
 function defaultStart() { const d = new Date(); d.setHours(9, 0, 0, 0); return d.getTime(); }
 const settingsKey = () => `${MODEL_ID}|${$("#r1Fps").value}`;
@@ -51,7 +53,7 @@ async function refreshStoreChip() {
   let local = 0, server = 0;
   try { local = await store.countIndexes(); } catch { /* private mode */ }
   try { server = (await (await fetch("/api/r1/index")).json()).indexes.length; } catch { /* offline */ }
-  $("#r1Store .pill-text").textContent = `Saved indexes: ${local} here, ${server} on server`;
+  $("#r1Store .pill-text").textContent = tr("Saved indexes: {local} here, {server} on server", { local, server });
 }
 function setModelChip(text, cls) { const c = $("#r1Model"); c.querySelector(".pill-text").textContent = text; c.className = `pill ${cls === "ok" ? "ok" : cls === "busy" ? "warn" : ""}`; }
 
@@ -75,17 +77,17 @@ async function serverPut(idx) {
 // ---------- class chips ----------
 for (const name of CLASS_CHOICES) {
   const id = COCO.indexOf(name);
-  $("#r1Classes").append(el("label", {}, el("input", { type: "checkbox", value: id, checked: name === "person" }), el("span", {}, name)));
+  $("#r1Classes").append(el("label", {}, el("input", { type: "checkbox", value: id, checked: name === "person" }), el("span", {}, objName(name))));
 }
 
 // ---------- recordings list ----------
 function statusText(r) {
   switch (r.status) {
-    case "queued": return "Waiting to index";
-    case "indexing": return `Indexing ${Math.round((r.progress || 0) * 100)}%`;
-    case "reused": return "Loaded saved index";
-    case "indexed": return "Indexed";
-    case "error": return "Could not read";
+    case "queued": return tr("Waiting to index");
+    case "indexing": return tr("Indexing {pct}%", { pct: Math.round((r.progress || 0) * 100) });
+    case "reused": return tr("Loaded saved index");
+    case "indexed": return tr("Indexed");
+    case "error": return tr("Could not read");
     default: return "";
   }
 }
@@ -96,17 +98,17 @@ function renderRecs() {
     const tagCls = r.status === "reused" ? "reuse" : r.status === "indexed" ? "ok" : r.status === "indexing" ? "busy" : "";
     const meta = [];
     if (r.duration) meta.push(secs(r.duration));
-    if (r.index) meta.push(`${r.index.t.length.toLocaleString()} detections, ${r.prep.tracks.length} tracks`);
-    if (r.index?.indexMs && r.status === "indexed") meta.push(`indexed in ${(r.index.indexMs / 1000).toFixed(1)} s`);
-    if (!r.url) meta.push("add the file again to play it");
-    if (r.zone) meta.push("zone set");
+    if (r.index) meta.push(tr("{n} detections, {tracks} tracks", { n: window.I18N.num(r.index.t.length), tracks: r.prep.tracks.length }));
+    if (r.index?.indexMs && r.status === "indexed") meta.push(tr("indexed in {n} s", { n: (r.index.indexMs / 1000).toFixed(1) }));
+    if (!r.url) meta.push(tr("add the file again to play it"));
+    if (r.zone) meta.push(tr("zone set"));
     const start = el("input", { type: "datetime-local", step: 1, value: localInput(r.startMs),
       onchange: e => { const v = new Date(e.target.value).getTime(); if (!Number.isNaN(v)) { r.startMs = v; changed(); } },
       onclick: e => e.stopPropagation() });
     ul.append(el("li", { class: `r1-rec ${r === selected ? "sel" : ""}`, onclick: () => select(r) },
       el("div", { class: "r1-rec-top" }, el("span", { class: "r1-rec-name", title: r.name }, r.name), el("span", { class: `r1-tag ${tagCls}` }, r.statusText)),
       el("div", { class: "r1-rec-meta" }, meta.join(" · ")),
-      el("label", { class: "r1-rec-start" }, "Starts at", start),
+      el("label", { class: "r1-rec-start" }, tr("Starts at"), start),
       r.status === "indexing" || r.status === "queued" ? el("div", { class: "r1-bar" }, el("i", { style: `width:${(r.progress || 0) * 100}%` })) : null));
   }
 }
@@ -121,7 +123,7 @@ async function saveState() {
 // ---------- adding videos ----------
 async function addFiles(files) {
   const list = [...files].filter(f => f.type.startsWith("video/") || /\.(mp4|webm|mov|mkv|m4v)$/i.test(f.name));
-  if (!list.length) { toast("Those files are not videos."); return; }
+  if (!list.length) { toast(tr("Those files are not videos.")); return; }
   for (const file of list) {
     const key = await store.fingerprint(file, settingsKey());
     let r = recs.find(x => x.key === key);
@@ -154,9 +156,9 @@ async function runQueue() {
       if (!r) break;
       try {
         if (!detectorBackend()) {
-          setModelChip("Model: loading…", "busy");
+          setModelChip(tr("Model: loading…"), "busy");
           const { backend } = await loadDetector(s => setModelChip(s, "busy"));
-          setModelChip(`YOLO11n in browser · ${backend === "webgpu" ? "WebGPU" : "WebAssembly"}`, "ok");
+          setModelChip(tr("YOLO11n in browser · {name}", { name: backend === "webgpu" ? "WebGPU" : "WebAssembly" }), "ok");
         }
         r.status = "indexing"; r.progress = 0;
         const probe = document.createElement("video");
@@ -176,12 +178,12 @@ async function runQueue() {
           await store.putVideo({ key: r.key, name: r.name, blob: r.file, type: r.file.type }).then(() => { r.hasCopy = true; }).catch(() => {});
         }
         refreshStoreChip();
-        toast(`${r.name}: indexed ${idx.frames} frames in ${(idx.indexMs / 1000).toFixed(1)} s and saved.`);
+        toast(tr("{name}: indexed {frames} frames in {n} s and saved.", { name: r.name, frames: idx.frames, n: (idx.indexMs / 1000).toFixed(1) }));
       } catch (e) {
         console.error(e);
         r.status = "error";
         toast(`${r.name}: ${e.message || e}`, 6000);
-        if (!detectorBackend()) setModelChip("Model failed to load", "");
+        if (!detectorBackend()) setModelChip(tr("Model failed to load"), "");
       }
       changed();
       if (r === selected) drawOverlay();
@@ -204,7 +206,7 @@ function select(r) {
 }
 
 function seekTo(r, t) {
-  if (!r.url) { toast("Add this video file again to play it."); return; }
+  if (!r.url) { toast(tr("Add this video file again to play it.")); return; }
   const go = () => { player.currentTime = t; player.pause(); };
   if (player.readyState >= 1) go(); else player.addEventListener("loadedmetadata", go, { once: true });
 }
@@ -262,13 +264,13 @@ $("#r1Boxes").addEventListener("change", drawOverlay);
 // ---------- zone drawing ----------
 const stage = $("#r1Stage");
 function startDrawing() {
-  if (!selected) { toast("Pick a recording first."); return; }
+  if (!selected) { toast(tr("Pick a recording first.")); return; }
   drawing = []; stage.classList.add("drawing"); $("#r1ZoneHint").hidden = false; $("#r1ZoneDraw").classList.add("active");
   player.pause(); drawOverlay();
 }
 function finishDrawing(keep) {
   if (!drawing) return;
-  if (keep && drawing.length >= 3) { selected.zone = drawing; toast("Zone saved for this recording."); }
+  if (keep && drawing.length >= 3) { selected.zone = drawing; toast(tr("Zone saved for this recording.")); }
   else if (keep) toast("A zone needs at least 3 points.");
   drawing = null; stage.classList.remove("drawing"); $("#r1ZoneHint").hidden = true; $("#r1ZoneDraw").classList.remove("active");
   changed(); drawOverlay();
@@ -290,9 +292,9 @@ document.addEventListener("keydown", e => {
 });
 $("#r1ZoneClear").addEventListener("click", () => { if (selected) { selected.zone = null; changed(); drawOverlay(); } });
 $("#r1ZoneAll").addEventListener("click", () => {
-  if (!selected?.zone) { toast("Draw a zone on this recording first."); return; }
+  if (!selected?.zone) { toast(tr("Draw a zone on this recording first.")); return; }
   for (const r of recs) r.zone = selected.zone.map(p => [...p]);
-  changed(); toast(`Zone copied to all ${recs.length} recordings.`);
+  changed(); toast(tr("Zone copied to all {n} recordings.", { n: recs.length }));
 });
 
 // ---------- search ----------
@@ -307,15 +309,15 @@ function readQuery() {
 
 function runSearch() {
   const ready = recs.filter(r => r.index);
-  if (!ready.length) { toast("Index at least one recording first."); return; }
+  if (!ready.length) { toast(tr("Index at least one recording first.")); return; }
   const q = readQuery();
-  if (q.useZone && !ready.some(r => r.zone)) { toast("Draw a zone first, or untick “Only inside the drawn zone”."); return; }
+  if (q.useZone && !ready.some(r => r.zone)) { toast(tr("Draw a zone first, or untick “Only inside the drawn zone”.")); return; }
   const t0 = performance.now();
   hits = search(ready, q);
   const ms = performance.now() - t0;
   const videos = new Set(hits.map(h => h.recId)).size;
-  $("#r1ResCount").textContent = hits.length ? `${hits.length} event${hits.length > 1 ? "s" : ""} in ${videos} recording${videos > 1 ? "s" : ""}` : "No matching events";
-  $("#r1ResTime").textContent = `searched ${ready.length} recordings in ${ms < 1 ? ms.toFixed(2) : ms.toFixed(0)} ms`;
+  $("#r1ResCount").textContent = hits.length ? tr("{events} in {videos}", { events: window.I18N.n("{n} event", "{n} events", hits.length), videos: window.I18N.n("{n} recording", "{n} recordings", videos) }) : tr("No matching events");
+  $("#r1ResTime").textContent = tr("searched {n} recordings in {ms} ms", { n: ready.length, ms: ms < 1 ? ms.toFixed(2) : ms.toFixed(0) });
   focusHit = null;
   timeline.setHits(hits);
   renderResults();
@@ -330,11 +332,11 @@ function renderResults() {
     const li = el("li", { class: "r1-res", onclick: () => openHit(h, li) },
       thumb,
       el("div", { class: "r1-res-main" },
-        el("div", { class: "r1-res-title" }, `${COCO[h.cls]} #${h.track} · ${secs(h.dwell)}`),
+        el("div", { class: "r1-res-title" }, `${objName(COCO[h.cls])} #${h.track} · ${secs(h.dwell)}`),
         el("div", { class: "r1-res-sub" }, `${r.name} · ${clock(r.startMs + h.t0 * 1000)}–${clock(r.startMs + h.t1 * 1000)}`)),
       el("div", { class: "r1-res-act" },
-        el("button", { class: "btn btn-sm", type: "button", title: "Download 20 s around this moment",
-          onclick: e => { e.stopPropagation(); exportHit(h, e.currentTarget); } }, "Export ±10 s")));
+        el("button", { class: "btn btn-sm", type: "button", title: tr("Download 20 s around this moment"),
+          onclick: e => { e.stopPropagation(); exportHit(h, e.currentTarget); } }, tr("Export ±10 s"))));
     ol.append(li);
     if (i < 40) queueThumb(r, h, thumb);
   });
@@ -369,15 +371,15 @@ function queueThumb(r, h, canvas) {
 
 async function exportHit(h, btn) {
   const r = recs.find(x => x.id === h.recId);
-  if (!r.file && !r.url) { toast("Add this video file again to export from it."); return; }
+  if (!r.file && !r.url) { toast(tr("Add this video file again to export from it.")); return; }
   const start = Math.max(0, h.t0 - 10), end = Math.min(r.duration, h.t0 + 10);
   btn.disabled = true; const label = btn.textContent;
   try {
-    const { blob, method } = await exportClip({ file: r.file, url: r.url, key: r.key, start, end, onStatus: s => { btn.textContent = "Working…"; toast(s); } });
+    const { blob, method } = await exportClip({ file: r.file, url: r.url, key: r.key, start, end, onStatus: s => { btn.textContent = tr("Working…"); toast(s); } });
     const ext = blob.type.includes("webm") ? "webm" : "mp4";
     const stamp = clock(r.startMs + h.t0 * 1000).replaceAll(":", "");
     download(blob, `wisewatch_${r.name.replace(/\.[^.]+$/, "")}_${stamp}_${COCO[h.cls]}-${h.track}.${ext}`);
-    toast(`Clip saved (${(end - start).toFixed(0)} s, ${(blob.size / 1e6).toFixed(1)} MB, ${method}).`);
+    toast(tr("Clip saved ({s} s, {mb} MB, {method}).", { s: (end - start).toFixed(0), mb: (blob.size / 1e6).toFixed(1), method }));
   } catch (e) {
     console.error(e); toast(`Export failed: ${e.message || e}`, 6000);
   } finally { btn.disabled = false; btn.textContent = label; }
@@ -387,7 +389,7 @@ $("#r1Form").addEventListener("submit", e => { e.preventDefault(); runSearch(); 
 $("#r1Preset").addEventListener("click", () => {
   document.querySelectorAll("#r1Classes input").forEach(i => { i.checked = Number(i.value) === 0; });
   $("#r1Dwell").value = 10; $("#r1UseZone").checked = true; $("#r1From").value = ""; $("#r1To").value = "";
-  if (!recs.some(r => r.zone)) { toast("Draw a zone on a recording first, then press this again."); return; }
+  if (!recs.some(r => r.zone)) { toast(tr("Draw a zone on a recording first, then press this again.")); return; }
   runSearch();
 });
 
@@ -408,8 +410,8 @@ $("#r1Samples").addEventListener("click", async e => {
     await addFiles(files);
     let zoned = 0;
     for (const r of recs) if (!r.zone && SAMPLE_ZONES[r.name]) { r.zone = SAMPLE_ZONES[r.name].map(p => [...p]); zoned++; }
-    if (zoned) { changed(); drawOverlay(); toast(`Walkway zone set on ${zoned} courtyard recordings. Try "Person in zone > 10 s".`); }
-  } catch (err) { toast(`Could not load the samples: ${err.message}`); }
+    if (zoned) { changed(); drawOverlay(); toast(tr("Walkway zone set on {n} courtyard recordings. Try “Person in zone > 10 s”.", { n: zoned })); }
+  } catch (err) { toast(tr("Could not load the samples: {why}", { why: err.message })); }
   finally { btn.disabled = false; }
 });
 
@@ -428,7 +430,7 @@ $("#r1Samples").addEventListener("click", async e => {
     if (copy?.blob) { r.file = new File([copy.blob], s.name, { type: copy.type || "video/mp4", lastModified: 0 }); r.url = URL.createObjectURL(r.file); }
     recs.push(r);
   }
-  if (recs.length) { changed(); select(recs[0]); toast(`Restored ${recs.length} recordings from saved indexes. No re-indexing needed.`); }
+  if (recs.length) { changed(); select(recs[0]); toast(tr("Restored {n} recordings from saved indexes. No re-indexing needed.", { n: recs.length })); }
 })();
 
 // called by the dashboard each time the Timeline view opens

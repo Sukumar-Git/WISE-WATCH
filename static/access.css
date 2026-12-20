@@ -138,3 +138,28 @@ html[data-contrast="high"] .ss-icon, html[data-contrast="high"] .staff-status.ok
 .tour-gap { flex: 1; }
 html[data-theme="dark"] .tour-icon { color: var(--blue); }
 @media (max-width: 480px) { .tour { right: 8px; left: 8px; bottom: 8px; width: auto; } }
+
+/* ---------- 8. Roles: admins see everything, users do not see the admin-only parts (the server refuses them too) ---------- */
+html:not([data-role="admin"]) [data-admin] { display: none !important; }
+html:not([data-role="admin"]):not([data-role="supervisor"]) [data-sup] { display: none !important; }
+html:not([data-role="operator"]) [data-user-only] { display: none !important; }
+
+/* ---------- 9. Audit log (admin) ---------- */
+.audit-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
+.audit-filters select, .audit-filters input { min-width: 0; flex: 1 1 140px; max-width: 100%; }
+.audit-wrap { overflow-x: auto; max-width: 100%; }
+.audit-table td, .audit-table th { white-space: nowrap; }
+.audit-table td.audit-detail { white-space: normal; min-width: 160px; }
+.audit-kind { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.audit-kind .ico { font-size: 14px; line-height: 1; }
+.audit-kind.ok { color: var(--green); }
+.audit-kind.warn { color: var(--amber); }
+.audit-kind.bad { color: var(--red); }
+@media (max-width: 480px) { .audit-table td, .audit-table th { white-space: normal; } }
+
+/* ---------- 10. A live alert is readable without reading: red edge, warning sign, flashing picture ---------- */
+.r3-alert { border-left: 4px solid var(--red); position: relative; }
+.r3-alert-ico { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--red); color: #fff;
+  font-size: 15px; font-weight: 700; flex: none; }
+
+.kpi-dl { margin: 0; }

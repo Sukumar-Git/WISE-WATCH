@@ -27,6 +27,7 @@ import numpy as np
 KEEP_RECENT = 200          # entries kept in memory for the admin page
 MAX_LOG_BYTES = 2_000_000  # the log file is cut to its newest half when it grows past this
 ALWAYS_LOG = frozenset({"action", "login", "login_failed", "logout", "denied", "rate_limited"})   # never merged
+AUDIT_KINDS = ("action", "login", "login_failed", "logout", "denied", "rate_limited", "stream", "recording", "stream_refused")
 SAME_STREAM_SECONDS = 60   # reopening the same camera within this time is one log line, not many
 OVERLAY_CACHE = 16         # stamped overlays remembered (one per person, picture size and minute)
 
@@ -103,6 +104,38 @@ class Protection:
     def recent(self, limit: int = 50) -> list[dict]:
         with self._lock:
             return list(self._recent)[-limit:][::-1]   # newest first
+
+    def audit_rows(self, limit: int = 100, kind: str | None = None, user: str | None = None,
+                   text: str | None = None) -> list[dict]:
+        """The audit log, newest first, optionally only one kind of entry, one user, or lines containing some text.
+        Reads the log file (so it survives a restart), falling back to what is in memory."""
+        rows: list[dict] = []
+        try:
+            if self.log_path and self.log_path.exists():
+                with self._lock:
+                    lines = self.log_path.read_text(encoding="utf-8", errors="replace").splitlines()[-5000:]
+                for line in lines:
+                    try:
+                        rows.append(json.loads(line))
+                    except ValueError:
+                        pass
+        except OSError:
+            rows = []
+        if not rows:
+            rows = list(self.recent(KEEP_RECENT))[::-1]
+        kind, user, text = (kind or "").strip(), (user or "").strip().lower(), (text or "").strip().lower()
+        out = []
+        for r in reversed(rows):
+            if kind and r.get("kind") != kind:
+                continue
+            if user and user not in str(r.get("user", "")).lower():
+                continue
+            if text and text not in " ".join(str(r.get(k, "")) for k in ("user", "kind", "target", "detail", "ip")).lower():
+                continue
+            out.append({k: r.get(k, "") for k in ("ts", "user", "role", "kind", "target", "ip", "detail")})
+            if len(out) >= limit:
+                break
+        return out
 
     def status(self, limit: int = 50) -> dict:
         with self._lock:

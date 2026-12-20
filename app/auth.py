@@ -1,29 +1,32 @@
 """The login in front of the dashboard.
 
-Your username and password live in the .env file:
-    WISEWATCH_USERNAME=admin
-    WISEWATCH_PASSWORD=wisewatch
-If they are empty, WiseWatch uses those two defaults (change them before you show it to anyone).
+Three roles, each with its own login in the .env file:
+- admin       WISEWATCH_USERNAME / WISEWATCH_PASSWORD        can use and change everything, and read the audit log.
+- supervisor  WISEWATCH_SUPERVISOR_USERNAME / _PASSWORD      everything except the admin-only parts: the audit log
+                                                             and the sample data. Sees every watch and every video.
+- operator    WISEWATCH_OPERATOR_USERNAME / _PASSWORD        the front-line guard: watches the cameras, searches, sets
+                                                             their OWN watches, adds and deletes their OWN videos.
+  (WISEWATCH_VIEWER_USERNAME / _PASSWORD still work and mean the operator.)
+A role with no password has no login. The server holds everybody to this, not just the buttons: a page or API call
+the role may not use answers "403" before it reaches the app (see LoginGate.may).
 
-Two roles:
-- admin  (the login above): can use and change everything.
-- viewer (optional second login): can only watch the live cameras and the live sightings list.
-    WISEWATCH_VIEWER_USERNAME=viewer      (empty means "viewer")
-    WISEWATCH_VIEWER_PASSWORD=...         (empty means there is no viewer login at all)
-  The viewer is held to that by the server, not just by hiding buttons: every other page, API call,
-  search, video and setting answers "403" for a viewer (see LoginGate.viewer_may).
+Passwords: the server keeps only a salted PBKDF2-SHA256 hash of each password, never the plain text.
+  - Easiest:   WISEWATCH_PASSWORD=my-password in .env (hashed as soon as WiseWatch starts).
+  - Safest:    run  python -m app.hashpw  and put its output in .env as WISEWATCH_PASSWORD_HASH=...
+               (so the .env file never holds the real password). Every role has a *_PASSWORD_HASH twin.
 
 How it works, in short:
 - After a good login the browser gets a signed cookie ("ww_session"). Nobody can fake it
   without the secret key in data/session.key, which WiseWatch makes on the first start.
 - Every page, API call, picture, video and the live websocket checks that cookie.
 - The login page itself and the files in /static (styles, script, font) stay open.
-- Five wrong passwords in a row from one computer pause logins from it for a minute.
+- Five wrong passwords in a row from one computer pause logins from it for a minute (429).
 
 Pure Python, no extra packages, works offline.
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -39,11 +42,18 @@ COOKIE = "ww_session"
 DEFAULT_USER = "admin"
 DEFAULT_PASSWORD = "wisewatch"
 ADMIN = "admin"
-VIEWER = "viewer"
-DEFAULT_VIEWER = "viewer"
+SUPERVISOR = "supervisor"
+OPERATOR = "operator"
+VIEWER = OPERATOR      # the old name of the operator role
+ROLES = (ADMIN, SUPERVISOR, OPERATOR)
+DEFAULT_SUPERVISOR = "supervisor"
+DEFAULT_OPERATOR = "operator"
+DEFAULT_VIEWER = DEFAULT_OPERATOR
 TOKEN_CACHE = 512      # signed cookies remembered after their signature was checked (bounded)
 MAX_TRIES = 5          # wrong passwords in a row before a pause
 PAUSE_SECONDS = 60     # how long the pause lasts
+PBKDF2_ROUNDS = 150_000
+HASH_PREFIX = "pbkdf2_sha256"
 
 
 def _b64(data: bytes) -> str:
@@ -54,9 +64,39 @@ def _unb64(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
+def hash_password(password: str, rounds: int | None = None, salt: bytes | None = None) -> str:
+    """'pbkdf2_sha256:<rounds>:<salt>:<hash>': a salted, slow hash. Safe to keep in a file or a database."""
+    rounds = int(rounds or int(os.environ.get("WISEWATCH_PBKDF2_ROUNDS", "") or PBKDF2_ROUNDS))
+    salt = salt or secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac("sha256", (password or "").encode("utf-8"), salt, rounds)
+    return f"{HASH_PREFIX}:{rounds}:{_b64(salt)}:{_b64(dk)}"
+
+
+def is_hash(stored: str) -> bool:
+    parts = (stored or "").split(":")
+    if len(parts) != 4 or parts[0] != HASH_PREFIX or not parts[1].isdigit():
+        return False
+    try:
+        return 1 <= int(parts[1]) <= 5_000_000 and bool(_unb64(parts[2])) and bool(_unb64(parts[3]))
+    except Exception:
+        return False
+
+
+def verify_password(password: str, stored: str) -> bool:
+    """True if `password` is the one behind the stored hash. Never raises on a damaged hash."""
+    if not is_hash(stored):
+        return False
+    _, rounds, salt, want = stored.split(":")
+    try:
+        got = hashlib.pbkdf2_hmac("sha256", (password or "").encode("utf-8"), _unb64(salt), int(rounds))
+        return hmac.compare_digest(got, _unb64(want))
+    except Exception:
+        return False
+
+
 class User(NamedTuple):
     name: str        # as typed in .env
-    pw: bytes        # sha256 of the password: compared at a fixed length, so its length never leaks
+    hash: str        # salted PBKDF2 hash of the password (the password itself is never kept)
     role: str
     fp: str = ""     # fingerprint of the password, put in the cookie so a password change ends old logins
 
@@ -66,46 +106,90 @@ class Auth:
 
     def __init__(self, settings=None, username: str | None = None, password: str | None = None,
                  secret: bytes | None = None, key_path: Path | None = None,
-                 viewer_username: str | None = None, viewer_password: str | None = None):
+                 viewer_username: str | None = None, viewer_password: str | None = None,
+                 operator_username: str | None = None, operator_password: str | None = None,
+                 supervisor_username: str | None = None, supervisor_password: str | None = None,
+                 password_hash: str | None = None, operator_hash: str | None = None,
+                 supervisor_hash: str | None = None):
         get = settings.get if settings is not None else (lambda *k, default=None: default)
         sec = settings.secret if settings is not None else (lambda name: os.environ.get(name, ""))
         self.enabled = bool(get("app", "login", default=True))
-        self.username = username or sec("WISEWATCH_USERNAME") or DEFAULT_USER
-        self.password = password or sec("WISEWATCH_PASSWORD") or DEFAULT_PASSWORD
-        # lower-case name -> User. At most two entries, so every lookup is O(1). A cookie names its user, role
-        # and password fingerprint, and all three must still match this table: changing .env ends old logins.
-        users = {self.username.lower(): (self.username, self.password, ADMIN)}
-        viewer_pw = viewer_password or sec("WISEWATCH_VIEWER_PASSWORD")
-        viewer_name = viewer_username or sec("WISEWATCH_VIEWER_USERNAME") or DEFAULT_VIEWER
-        self.viewer_clash = False
-        if viewer_pw:
-            if viewer_name.lower() == self.username.lower():
-                self.viewer_clash = True   # the admin name wins; the viewer login stays off
-            else:
-                users[viewer_name.lower()] = (viewer_name, viewer_pw, VIEWER)
         self.hours = float(get("app", "session_hours", default=12) or 12)
         self.remember_days = float(get("app", "remember_days", default=30) or 30)
         self.secret = secret or self._load_secret(sec("WISEWATCH_SECRET"), key_path, settings)
-        self.users: dict[str, User] = {
-            key: User(name, hashlib.sha256(pw.encode()).digest(), role, self._fingerprint(pw))
-            for key, (name, pw, role) in users.items()}
+
+        self.username = username or sec("WISEWATCH_USERNAME") or DEFAULT_USER
+        admin_pw = password or sec("WISEWATCH_PASSWORD")
+        admin_hash = password_hash or sec("WISEWATCH_PASSWORD_HASH")
+        # (role, name, plain password, ready-made hash): the plain text lives only inside this constructor
+        wanted = [(ADMIN, self.username, admin_pw, admin_hash)]
+        if not admin_pw and not is_hash(admin_hash):
+            wanted[0] = (ADMIN, self.username, DEFAULT_PASSWORD, "")
+        wanted.append((SUPERVISOR,
+                       supervisor_username or sec("WISEWATCH_SUPERVISOR_USERNAME") or DEFAULT_SUPERVISOR,
+                       supervisor_password or sec("WISEWATCH_SUPERVISOR_PASSWORD"),
+                       supervisor_hash or sec("WISEWATCH_SUPERVISOR_PASSWORD_HASH")))
+        op_pw = (operator_password or viewer_password or sec("WISEWATCH_OPERATOR_PASSWORD")
+                 or sec("WISEWATCH_VIEWER_PASSWORD"))
+        legacy = bool(viewer_password or sec("WISEWATCH_VIEWER_PASSWORD")) and not (
+            operator_password or sec("WISEWATCH_OPERATOR_PASSWORD"))     # an old .env: the login is called "viewer"
+        wanted.append((OPERATOR,
+                       operator_username or viewer_username or sec("WISEWATCH_OPERATOR_USERNAME")
+                       or sec("WISEWATCH_VIEWER_USERNAME") or ("viewer" if legacy else DEFAULT_OPERATOR),
+                       op_pw, operator_hash or sec("WISEWATCH_OPERATOR_PASSWORD_HASH")))
+        # lower-case name -> User. At most three entries, so every lookup is O(1). A cookie names its user, role
+        # and password fingerprint, and all three must still match this table: changing .env ends old logins.
+        self.users: dict[str, User] = {}
+        self.clashes: list[str] = []          # roles switched off because their name is already taken by a higher role
+        self.default_password = False
+        for role, name, plain, ready in wanted:
+            if plain:
+                stored, fp = hash_password(plain), self._fingerprint(plain)
+                is_default = plain == DEFAULT_PASSWORD
+            elif is_hash(ready):
+                stored, fp = ready, self._fingerprint(ready)
+                is_default = role == ADMIN and verify_password(DEFAULT_PASSWORD, ready)
+            else:
+                continue                      # no password for this role: no login for it
+            if name.lower() in self.users:
+                self.clashes.append(role)     # the higher role keeps the name
+                continue
+            self.users[name.lower()] = User(name, stored, role, fp)
+            if role == ADMIN:
+                self.default_password = is_default
         self.failures: dict[str, list[float]] = {}
         self._seen: dict[str, tuple[str, int, str, str]] = {}   # token -> (user, expiry, role, fp) once its signature checked out
+        self._dummy: str | None = None      # a hash compared when no name matches: same time either way
 
     def _fingerprint(self, password: str) -> str:
         return _b64(hmac.new(self.secret, b"pw:" + password.encode(), hashlib.sha256).digest())[:12]
 
+    def _first(self, role: str) -> User | None:
+        return next((u for u in self.users.values() if u.role == role), None)
+
+    @property
+    def viewer_clash(self) -> bool:
+        return OPERATOR in self.clashes
+
     @property
     def viewer_enabled(self) -> bool:
-        return any(u.role == VIEWER for u in self.users.values())
+        return self._first(OPERATOR) is not None
 
     @property
     def viewer_name(self) -> str | None:
-        return next((u.name for u in self.users.values() if u.role == VIEWER), None)
+        u = self._first(OPERATOR)
+        return u.name if u else None
+
+    operator_enabled, operator_name = viewer_enabled, viewer_name
 
     @property
-    def default_password(self) -> bool:
-        return self.password == DEFAULT_PASSWORD
+    def supervisor_enabled(self) -> bool:
+        return self._first(SUPERVISOR) is not None
+
+    @property
+    def supervisor_name(self) -> str | None:
+        u = self._first(SUPERVISOR)
+        return u.name if u else None
 
     # ---------------------------------------------------------------- secret key
     @staticmethod
@@ -131,16 +215,13 @@ class Auth:
     # ---------------------------------------------------------------- passwords
     def authenticate(self, username: str, password: str) -> tuple[str, str] | None:
         """(name, role) for a right username and password, else None.
-        Every account is compared even after a match, so the time taken does not say which names exist."""
-        u = (username or "").strip().lower().encode()
-        p = hashlib.sha256((password or "").encode()).digest()
-        found = None
-        for key, user in self.users.items():
-            ok_user = hmac.compare_digest(hashlib.sha256(u).digest(), hashlib.sha256(key.encode()).digest())
-            ok_pass = hmac.compare_digest(p, user.pw)
-            if ok_user and ok_pass:
-                found = (user.name, user.role)
-        return found
+        Exactly one slow hash is computed whether or not the name exists (a dummy one for an unknown name),
+        so the time taken does not say which names exist."""
+        user = self.users.get((username or "").strip().lower())
+        if user is None and self._dummy is None:
+            self._dummy = hash_password("not-a-real-account", salt=b"x" * 16)
+        ok = verify_password(password, user.hash if user else self._dummy)
+        return (user.name, user.role) if user and ok else None
 
     def check_password(self, username: str, password: str) -> bool:
         return self.authenticate(username, password) is not None
@@ -170,7 +251,7 @@ class Auth:
 
     def make_token(self, remember: bool = False, user: str | None = None) -> tuple[str, int]:
         seconds = int(self.remember_days * 86400 if remember else self.hours * 3600)
-        rec = self.users.get((user or self.username).lower())
+        rec = self.users.get((user or self.username).lower()) or self.users[self.username.lower()]
         body = _b64(json.dumps({"u": rec.name, "r": rec.role, "pv": rec.fp,
                                 "exp": int(time.time()) + seconds}).encode())
         return f"{body}.{self._sign(body)}", seconds
@@ -243,38 +324,59 @@ def safe_next(target: str | None) -> str:
 
 class LoginGate:
     """Wraps the web app: everything needs a login except the login page and /static files.
-    A viewer login is allowed through only to the live cameras and the live sightings list."""
+    Admin may do everything. A supervisor may do everything except ADMIN_ONLY. An operator may do only what the
+    allow-list below names (and what they own is checked again inside the endpoint)."""
 
     OPEN_PREFIXES = ("/static/",)
-    # What a viewer may fetch (GET/HEAD only). Anything else is refused with 403 before it reaches the app.
-    VIEWER_EXACT = frozenset({"/", "/api/me", "/api/live", "/api/live/feed", "/ws", "/favicon.ico"})
-    VIEWER_PREFIXES = ("/static/",)                           # styles and script
-    # pictures: only /snapshots/<live camera id>/<file>, never sample data or uploaded videos (see live_camera)
-    VIEWER_CAMERA_FILES = frozenset({"stream"})  # /api/cameras/<id>/stream and /frame.jpg
+    # What a user (the non-admin login) may do. Anything not listed here is admin-only and is refused with 403
+    # before it reaches the app. Who owns a watch or an uploaded video is checked again inside the endpoint.
+    USER_GET_EXACT = frozenset({
+        "/", "/api/me", "/ws", "/favicon.ico",
+        "/api/live", "/api/live/feed", "/api/status", "/api/overview", "/api/events", "/api/unusual",
+        "/api/search", "/api/parse", "/api/watches", "/api/alerts", "/api/report/latest", "/api/reports",
+        "/api/people", "/api/follow-examples", "/api/videos", "/api/r1/index"})
+    USER_GET_PREFIXES = ("/static/", "/api/events/", "/api/follow/", "/api/r1/samples/",
+                         "/api/r1/index/", "/media/", "/snapshots/")
+    USER_POST_EXACT = frozenset({"/api/look-closer", "/api/watches", "/api/watches/preview", "/api/videos"})
+    USER_CHANGE_PREFIXES = {"PATCH": ("/api/watches/",), "DELETE": ("/api/watches/", "/api/videos/"),
+                            "PUT": ("/api/r1/index/",)}
+    CAMERA_FILES = frozenset({"stream", "frame.jpg"})   # /api/cameras/<id>/stream and /frame.jpg
+    # the parts only an admin may open: who did what (audit log, access log) and the sample data
+    ADMIN_ONLY_EXACT = frozenset({"/api/protection", "/api/audit", "/api/audit.csv", "/api/demo", "/api/demo/rebuild"})
 
     def __init__(self, app, get_auth, login_page: Path, viewer_page: Path | None = None,
                  live_camera: Callable[[str], bool] | None = None, on_event: Callable | None = None):
         self.app = app
         self.on_event = on_event      # (user, role, kind, target, ip, detail): the audit trail hears about sign-ins and refusals
-        self.live_camera = live_camera or (lambda cam_id: False)   # no answer given: a viewer gets no snapshots
+        self.live_camera = live_camera     # kept for old callers: users now see every camera's pictures
         self.get_auth = get_auth
         self.login_page = login_page
-        self.viewer_page = viewer_page or login_page.with_name("viewer.html")
         self._files: dict[Path, tuple[int, bytes]] = {}
 
-    def viewer_may(self, method: str, path: str) -> bool:
-        """O(length of the path): set lookups and one prefix check, never a scan of the routes."""
-        if method not in ("GET", "HEAD"):
-            return False
-        if path in self.VIEWER_EXACT or path.startswith(self.VIEWER_PREFIXES):
+    def may(self, role: str | None, method: str, path: str) -> bool:
+        """Is this role allowed to make this request? Unknown roles may do nothing."""
+        if role == ADMIN:
             return True
-        if path.startswith("/api/cameras/"):
-            parts = path.split("/")   # ['', 'api', 'cameras', <id>, <file>]
-            return len(parts) == 5 and bool(parts[3]) and parts[4] in self.VIEWER_CAMERA_FILES
-        if path.startswith("/snapshots/"):
-            parts = path.split("/", 3)   # ['', 'snapshots', <camera id>, <rest>]
-            return len(parts) == 4 and bool(parts[3]) and self.live_camera(parts[2])
-        return False
+        if role == SUPERVISOR:
+            return path not in self.ADMIN_ONLY_EXACT and not path.startswith("/api/demo/")
+        return role == OPERATOR and self.operator_may(method, path)
+
+    def viewer_may(self, method: str, path: str) -> bool:
+        return self.operator_may(method, path)
+
+    def operator_may(self, method: str, path: str) -> bool:
+        """A plain allow-list: set lookups and a few prefix checks, never a scan of the routes."""
+        if method in ("GET", "HEAD"):
+            if path in self.USER_GET_EXACT or path.startswith(self.USER_GET_PREFIXES):
+                return True
+            if path.startswith("/api/cameras/"):
+                parts = path.split("/")   # ['', 'api', 'cameras', <id>, <file>]
+                return len(parts) == 5 and bool(parts[3]) and parts[4] in self.CAMERA_FILES
+            return False
+        if method == "POST":
+            return path in self.USER_POST_EXACT
+        prefixes = self.USER_CHANGE_PREFIXES.get(method)
+        return bool(prefixes) and path.startswith(prefixes) and len(path) > max(len(p) for p in prefixes)
 
     async def __call__(self, scope, receive, send):
         if scope["type"] not in ("http", "websocket"):
@@ -302,16 +404,18 @@ class LoginGate:
                 return await self._json(send, 200, {
                     "user": user, "role": role, "login": auth.enabled,
                     "default_password": auth.enabled and role == ADMIN and auth.default_password})
-        if user and role == VIEWER:
-            allowed = path == "/ws" if scope["type"] == "websocket" else self.viewer_may(scope.get("method", "GET"), path)
+        if user and role != ADMIN:
+            if scope["type"] == "websocket":
+                allowed = path == "/ws" and role in (SUPERVISOR, OPERATOR)
+            else:
+                allowed = self.may(role, scope.get("method", "GET"), path)
             if not allowed:
                 if scope["type"] == "websocket":
                     await receive()
                     return await send({"type": "websocket.close", "code": 1008})
-                self._event(scope, user, role, "denied", f"{scope.get('method', 'GET')} {path}", "viewer login: not allowed")
-                return await self._json(send, 403, {"detail": "This login can only watch the live cameras."})
-            if path == "/" and scope["type"] == "http":
-                return await self._file(send, self.viewer_page)   # the small viewer page, not the full dashboard
+                self._event(scope, user, role, "denied", f"{scope.get('method', 'GET')} {path}", f"role {role}: not allowed")
+                who = "an admin" if role == SUPERVISOR else "a supervisor or an admin"
+                return await self._json(send, 403, {"detail": f"Your role ({role}) may not do this. Ask {who}."})
         if user or path.startswith(self.OPEN_PREFIXES) or path == "/favicon.ico":
             return await self.app(scope, receive, send)
 
@@ -333,7 +437,7 @@ class LoginGate:
         nxt = safe_next((query.get("next") or ["/"])[0])
         if scope.get("method") == "GET":
             if user and auth.enabled:
-                return await self._redirect(send, "/" if role == VIEWER else nxt)
+                return await self._redirect(send, "/" if role == OPERATOR else nxt)
             return await self._file(send, self.login_page)
         if scope.get("method") != "POST":
             return await self._json(send, 405, {"detail": "Use the login form."})
@@ -364,7 +468,7 @@ class LoginGate:
         if wait:
             self._event(scope, str(form.get("username", ""))[:40], None, "rate_limited", "POST /login", f"wait {wait}s")
             return await self._fail(send, is_json, 429, f"Too many tries. Wait {wait} seconds, then try again.", nxt)
-        who_ok = auth.authenticate(str(form.get("username", "")), str(form.get("password", "")))
+        who_ok = await asyncio.to_thread(auth.authenticate, str(form.get("username", ""))[:80], str(form.get("password", ""))[:200])
         if not who_ok:
             self._event(scope, str(form.get("username", ""))[:40], None, "login_failed", "POST /login")
             auth.failed(who)
@@ -375,8 +479,6 @@ class LoginGate:
         auth.succeeded(who)
         name, role = who_ok
         self._event(scope, name, role, "login", "POST /login")
-        if role == VIEWER:
-            nxt = "/"   # a viewer has only one page
         token, seconds = auth.make_token(remember, user=name)
         https = scope.get("scheme") == "https" or _header(scope, b"x-forwarded-proto").split(",")[0].strip() == "https"
         cookie = (f"{COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax" + ("; Secure" if https else "")

@@ -10,6 +10,10 @@ import { sha256, shortHash, buildReport, buildManifest, stamp, fileStamp } from 
 import { download } from "/static/r1/exporter.js";
 
 const $ = s => document.querySelector(s);
+// words on the screen come from the dashboard's language lists (static/i18n/te.js, hi.js); the PDF stays English
+const I18 = window.I18N || { t: s => s, n: (a, b, c) => (c === 1 ? a : b).replace("{n}", c), tc: (c, s) => s };
+const tr = (s, v) => I18.t(s, v);
+const objName = name => { const x = I18.tc("object", name.charAt(0).toUpperCase() + name.slice(1)); return x === name.charAt(0).toUpperCase() + name.slice(1) ? name : x; };
 const el = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -19,7 +23,7 @@ const el = (tag, attrs = {}, ...kids) => {
   for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k));
   return e;
 };
-const toast = (msg, ms = 3500) => window.WW?.toast("Alerts", msg, { ms, error: ms > 5000 });
+const toast = (msg, ms = 3500) => window.WW?.toast(tr("Alerts"), msg, { ms, error: ms > 5000 });
 const CLASS_CHOICES = ["person", "car", "motorcycle", "bicycle", "truck", "bus", "dog"];
 const DEMO_SAMPLE = "courtyard.mp4";
 const DEMO_ZONE = [[0, 0.30], [0.62, 0.22], [1, 0.16], [1, 0.86], [0.55, 0.52], [0, 0.44]];   // walkway, same as R1
@@ -87,8 +91,8 @@ function renderNet() {
   const bad = net.videoBytes > 0;
   box.innerHTML = "";
   box.append(
-    el("div", { class: `r3-net-big ${bad ? "bad" : "ok"}` }, bad ? `${(net.videoBytes / 1e6).toFixed(2)} MB of video sent` : "0 bytes of video uploaded"),
-    el("div", { class: "muted" }, `Since ${stamp(net.since).slice(11, 19)}: ${net.requests.length} requests, ${net.uploads} with a body (${net.uploadBytes} bytes, none of it video). ${net.external.size ? "Other hosts: " + [...net.external].join(", ") : "No other hosts contacted."}`));
+    el("div", { class: `r3-net-big ${bad ? "bad" : "ok"}` }, bad ? tr("{mb} MB of video sent", { mb: (net.videoBytes / 1e6).toFixed(2) }) : tr("0 bytes of video uploaded")),
+    el("div", { class: "muted" }, tr("Since {time}: {requests} requests, {uploads} with a body ({bytes} bytes, none of it video).", { time: stamp(net.since).slice(11, 19), requests: net.requests.length, uploads: net.uploads, bytes: net.uploadBytes }) + " " + (net.external.size ? tr("Other hosts: {hosts}", { hosts: [...net.external].join(", ") }) : tr("No other hosts contacted."))));
   const ul = el("ul", { class: "r3-net-list" });
   for (const r of net.requests.slice(-6).reverse()) ul.append(el("li", {}, `${r.method} ${r.url} · ${r.size} B${r.note ? " · " + r.note : ""}`));
   box.append(ul);
@@ -97,12 +101,12 @@ function renderNet() {
 // ---------------------------------------------------------------- chips + persisted settings
 for (const name of CLASS_CHOICES) {
   const id = COCO.indexOf(name);
-  $("#r3Classes").append(el("label", {}, el("input", { type: "checkbox", value: id, checked: name === "person", onchange: saveSettings }), el("span", {}, name)));
+  $("#r3Classes").append(el("label", {}, el("input", { type: "checkbox", value: id, checked: name === "person", onchange: saveSettings }), el("span", {}, objName(name))));
 }
 function readRule() {
   const classes = new Set([...document.querySelectorAll("#r3Classes input:checked")].map(i => Number(i.value)));
   return {
-    id: "r1", name: $("#r3RuleName").value.trim() || "Zone entry",
+    id: "r1", name: $("#r3RuleName").value.trim() || tr("Zone entry"),
     classes: classes.size ? classes : null,
     trigger: $("#r3Trigger").value, dwell: Number($("#r3Dwell").value) || 0,
     cooldown: Number($("#r3Cooldown").value) || 0, minConf: Number($("#r3Conf").value) / 100,
@@ -140,8 +144,8 @@ function syncSourceUI() {
 $("#r3Source").addEventListener("change", syncSourceUI); syncSourceUI();
 async function fillCameras() {
   const cams = await listCameras(), sel = $("#r3Cam"), keep = sel.value;
-  sel.textContent = ""; sel.append(el("option", { value: "" }, "Default camera"));
-  cams.forEach((c, i) => sel.append(el("option", { value: c.deviceId }, c.label || `Camera ${i + 1}`)));
+  sel.textContent = ""; sel.append(el("option", { value: "" }, tr("Default camera")));
+  cams.forEach((c, i) => sel.append(el("option", { value: c.deviceId }, c.label || tr("Camera {n}", { n: i + 1 }))));
   sel.value = keep;
 }
 fillCameras();
@@ -153,11 +157,11 @@ async function start(kind = $("#r3Source").value) {
   const btn = $("#r3Start"); btn.disabled = true;
   try {
     if (!detectorBackend()) {
-      setStatus("Loading the model…", "warn");
+      setStatus(tr("Loading the model…"), "warn");
       const { backend } = await loadDetector(s => setStatus(s, "warn"));
       setStatus(`YOLO11n · ${backend === "webgpu" ? "WebGPU" : "WebAssembly"}`, "ok");
     }
-    setStatus("Opening the camera…", "warn");
+    setStatus(tr("Opening the camera…"), "warn");
     if (kind === "webcam") { src = await openWebcam(player, $("#r3Cam").value || undefined); fillCameras(); }
     else if (kind === "whep") src = await openWhep(player, $("#r3Url").value.trim());
     else if (kind === "url") src = await openUrl(player, $("#r3Url").value.trim());
@@ -166,20 +170,20 @@ async function start(kind = $("#r3Source").value) {
     resetNet();
     tracker = new Tracker({ maxGap: 1.5 }); watcher = zone ? new ZoneWatcher(readRule(), zone) : null;
     t0 = performance.now(); lastVT = 0; lastDets = []; ring.length = 0; running = true;
-    setStatus(`Live · ${src.label}`, "ok");
-    btn.textContent = "Stop"; $("#r3Armed").disabled = false;
-    if (!zone) toast("Now draw a zone on the picture. Alerts start as soon as it exists.");
+    setStatus(tr("Live · {name}", { name: src.label }), "ok");
+    btn.textContent = tr("Stop"); $("#r3Armed").disabled = false;
+    if (!zone) toast(tr("Now draw a zone on the picture. Alerts start as soon as it exists."));
     loop(++loopId); ringLoop(loopId);
   } catch (e) {
     console.error(e); src = null; running = false;
-    setStatus("Not connected", ""); toast(e.message || String(e), 6500);
+    setStatus(tr("Not connected"), ""); toast(e.message || String(e), 6500);
   } finally { btn.disabled = false; }
 }
 async function stop() {
   running = false; loopId++;
   if (clipRec && clipRec.state !== "inactive") clipRec.stop();
   src?.stop(); src = null; lastDets = []; insideNow = new Set();
-  $("#r3Start").textContent = "Start"; setStatus("Stopped", ""); $("#r3Empty").hidden = false; draw();
+  $("#r3Start").textContent = tr("Start"); setStatus(tr("Stopped"), ""); $("#r3Empty").hidden = false; draw();
 }
 $("#r3Start").addEventListener("click", () => (running ? stop() : start()));
 
@@ -207,9 +211,9 @@ async function loop(id) {
         }
         const dt = performance.now() - began;
         fpsEma = fpsEma ? 0.8 * fpsEma + 0.2 * (1000 / Math.max(dt, 1)) : 1000 / Math.max(dt, 1);
-        $("#r3Fpsout").textContent = `${fpsEma.toFixed(1)} checks/s · ${insideNow.size} in zone`;
+        $("#r3Fpsout").textContent = tr("{fps} checks/s · {n} in zone", { fps: fpsEma.toFixed(1), n: insideNow.size });
       }
-    } catch (e) { console.error(e); toast(`Detection stopped: ${e.message || e}`, 6500); stop(); return; }
+    } catch (e) { console.error(e); toast(tr("Detection stopped: {why}", { why: e.message || e }), 6500); stop(); return; }
     const wait = every() - (performance.now() - began);
     await new Promise(r => setTimeout(r, Math.max(0, wait)));
   }
@@ -297,8 +301,10 @@ async function raise(ev) {
   const clsName = COCO[ev.cls];
   const inc = { id: nextId++, wallMs: Date.now(), ruleName: ev.ruleName, trigger: ev.trigger, stayed: ev.stayed, clsName, track: ev.track, conf: ev.conf, box: ev.box, frames: [], clip: null, ready: false };
   incidents.push(inc); beep(); stage.classList.add("flash"); setTimeout(() => stage.classList.remove("flash"), 900);
-  const title = `${clsName} #${ev.track} ${ev.trigger === "dwell" ? "in zone" : "entered zone"}`;
-  toast(`Alert: ${title}`);
+  const title = `${clsName} #${ev.track} ${ev.trigger === "dwell" ? "in zone" : "entered zone"}`;   // English: it goes into the PDF
+  const spoken = tr(ev.trigger === "dwell" ? "Alert: {what} #{id} is in the zone" : "Alert: {what} #{id} entered the zone", { what: objName(clsName), id: ev.track });
+  toast(spoken);
+  window.WWA?.notify(spoken, { urgent: true });      // screen reader, and the spoken cue if it is switched on in the Aa menu
   const seconds = Math.max(3, Number($("#r3Clip").value) || 8);
   inc.clipPromise = recordClip(seconds, `${clsName}-${ev.track}`);
   const before = [...ring].reverse().find(r => inc.wallMs - r.wallMs >= 1800) || ring[0];
@@ -323,37 +329,37 @@ async function raise(ev) {
 
 function renderAlerts() {
   const ol = $("#r3Alerts"); ol.textContent = "";
-  $("#r3AlertCount").textContent = incidents.length ? `${incidents.length} alert${incidents.length > 1 ? "s" : ""}` : "No alerts yet";
+  $("#r3AlertCount").textContent = incidents.length ? I18.n("{n} alert", "{n} alerts", incidents.length) : tr("No alerts yet");
   $("#r3Report").disabled = !incidents.length; $("#r3Manifest").disabled = !incidents.length;
   for (const i of [...incidents].reverse()) {
-    const hash = i.clip ? el("code", { class: "r3-hash", title: i.clip.sha256 }, `SHA-256 ${shortHash(i.clip.sha256)}`) : el("span", { class: "muted" }, i.ready ? "No clip recorded" : "Recording the clip…");
+    const hash = i.clip ? el("code", { class: "r3-hash", title: i.clip.sha256 }, `SHA-256 ${shortHash(i.clip.sha256)}`) : el("span", { class: "muted" }, i.ready ? tr("No clip recorded") : tr("Recording the clip…"));
     ol.append(el("li", { class: "r3-alert" },
+      el("span", { class: "r3-alert-ico", role: "img", "aria-label": tr("Alert") }, "⚠"),
       i.thumb ? el("img", { src: i.thumb, alt: "" }) : el("div", { class: "r3-noimg" }),
       el("div", { class: "r1-res-main" },
-        el("div", { class: "r1-res-title" }, `#${i.id} ${i.clsName} #${i.track} · ${i.ruleName}`),
-        el("div", { class: "r1-res-sub" }, `${stamp(i.wallMs)} · ${Math.round(i.conf * 100)}% · ${i.frames.length} frames`),
+        el("div", { class: "r1-res-title" }, `#${i.id} ${objName(i.clsName)} #${i.track} · ${i.ruleName}`),
+        el("div", { class: "r1-res-sub" }, `${stamp(i.wallMs)} · ${Math.round(i.conf * 100)}% · ` + I18.n("{n} frame", "{n} frames", i.frames.length)),
         hash),
       el("div", { class: "r1-res-act" },
-        i.clip ? el("button", { class: "btn btn-sm", type: "button", onclick: () => download(i.clip.blob, i.clip.name) }, "Clip") : null,
-        i.clip ? el("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(i.clip.sha256); toast("Hash copied."); } catch { toast(i.clip.sha256, 9000); } } }, "Copy hash") : null)));
+        i.clip ? el("button", { class: "btn btn-sm", type: "button", onclick: () => download(i.clip.blob, i.clip.name) }, tr("Clip")) : null,
+        i.clip ? el("button", { class: "btn btn-sm btn-ghost", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(i.clip.sha256); toast(tr("Hash copied.")); } catch { toast(i.clip.sha256, 9000); } } }, tr("Copy hash")) : null)));
   }
 }
 
 // ---------------------------------------------------------------- report, manifest, hash check
 async function allDone() { await Promise.all(incidents.map(i => i.done)); }
-const sourceText = () => (src ? `${src.label}` : "Session ended");
 const zoneText = () => (zone ? `${zone.length}-point polygon (${zone.map(p => p.map(v => v.toFixed(2)).join(",")).join(" ")})` : "none");
 
 $("#r3Report").addEventListener("click", async e => {
-  const btn = e.currentTarget; btn.disabled = true; const label = btn.textContent; btn.textContent = "Building…";
+  const btn = e.currentTarget; btn.disabled = true; const label = btn.textContent; btn.textContent = tr("Building…");
   try {
     await allDone();
     const { blob, name } = await buildReport({ incidents, source: lastSourceLabel, zoneText: zoneText() });
     const h = await sha256(blob);
     download(blob, name);
-    $("#r3ReportHash").textContent = `Report ${name} · SHA-256 ${h}`;
-    toast(`Report saved (${(blob.size / 1024).toFixed(0)} KB, ${incidents.length} incidents).`);
-  } catch (err) { console.error(err); toast(`Report failed: ${err.message || err}`, 6500); }
+    $("#r3ReportHash").textContent = tr("Report {name} · SHA-256 {hash}", { name, hash: h });
+    toast(tr("Report saved ({kb} KB, {n} incidents).", { kb: (blob.size / 1024).toFixed(0), n: incidents.length }));
+  } catch (err) { console.error(err); toast(tr("Report failed: {why}", { why: err.message || err }), 6500); }
   finally { btn.disabled = !incidents.length; btn.textContent = label; }
 });
 $("#r3Manifest").addEventListener("click", async () => {
@@ -364,18 +370,18 @@ $("#r3Manifest").addEventListener("click", async () => {
 
 $("#r3Check").addEventListener("change", async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  const out = $("#r3CheckOut"); out.textContent = "Hashing…";
+  const out = $("#r3CheckOut"); out.textContent = tr("Hashing…");
   const h = await sha256(f);
   await allDone().catch(() => {});
   const hit = incidents.find(i => i.clip?.sha256 === h);
   out.className = `r3-check ${hit ? "ok" : "bad"}`;
   out.textContent = hit
-    ? `Match: ${f.name} is exactly the clip of alert #${hit.id} (${shortHash(h)}). It has not been changed.`
-    : `No match: ${f.name} (${shortHash(h)}) is not an unchanged clip from this session. It was edited, re-encoded or comes from somewhere else.`;
+    ? tr("Match: {file} is exactly the clip of alert #{id} ({hash}). It has not been changed.", { file: f.name, id: hit.id, hash: shortHash(h) })
+    : tr("No match: {file} ({hash}) is not an unchanged clip from this session. It was edited, re-encoded or comes from somewhere else.", { file: f.name, hash: shortHash(h) });
 });
 
 $("#r3Clear").addEventListener("click", () => {
-  if (incidents.length && !confirm("Remove all alerts from this page? Downloaded files are not affected.")) return;
+  if (incidents.length && !confirm(tr("Remove all alerts from this page? Downloaded files are not affected."))) return;
   incidents.forEach(i => i.thumb && URL.revokeObjectURL(i.thumb)); incidents.length = 0; nextId = 1; renderAlerts(); $("#r3ReportHash").textContent = "";
 });
 
@@ -413,8 +419,8 @@ new ResizeObserver(draw).observe(overlay);
 function startDrawing() { drawing = []; stage.classList.add("drawing"); $("#r3ZoneHint").hidden = false; $("#r3ZoneDraw").classList.add("active"); }
 function finishDrawing(keep) {
   if (!drawing) return;
-  if (keep && drawing.length >= 3) { zone = drawing; watcher = new ZoneWatcher(readRule(), zone); saveSettings(); toast("Zone saved. Alerts are live."); }
-  else if (keep) toast("A zone needs at least 3 points.");
+  if (keep && drawing.length >= 3) { zone = drawing; watcher = new ZoneWatcher(readRule(), zone); saveSettings(); toast(tr("Zone saved. Alerts are live.")); }
+  else if (keep) toast(tr("A zone needs at least 3 points."));
   drawing = null; stage.classList.remove("drawing"); $("#r3ZoneHint").hidden = true; $("#r3ZoneDraw").classList.remove("active");
 }
 $("#r3ZoneDraw").addEventListener("click", () => (drawing ? finishDrawing(true) : startDrawing()));
@@ -436,7 +442,7 @@ $("#r3ZoneClear").addEventListener("click", () => { zone = null; watcher = null;
 $("#r3Demo").addEventListener("click", async () => {
   zone = DEMO_ZONE.map(p => [...p]);
   document.querySelectorAll("#r3Classes input").forEach(i => { i.checked = Number(i.value) === 0; });
-  $("#r3Trigger").value = "enter"; $("#r3RuleName").value = "Person enters walkway"; $("#r3Cooldown").value = 5; $("#r3Armed").checked = true;
+  $("#r3Trigger").value = "enter"; $("#r3RuleName").value = tr("Person enters walkway"); $("#r3Cooldown").value = 5; $("#r3Armed").checked = true;
   $("#r3Source").value = "sample"; syncSourceUI(); saveSettings();
   await start("sample");
 });
@@ -444,4 +450,4 @@ $("#r3Demo").addEventListener("click", async () => {
 renderAlerts(); renderNet();
 export function show() { draw(); renderNet(); }
 // the dashboard calls this when you leave the view: stops the camera and the checking
-export function hide() { if (running) { stop(); toast("Camera stopped because you left this view."); } }
+export function hide() { if (running) { stop(); toast(tr("Camera stopped because you left this view.")); } }

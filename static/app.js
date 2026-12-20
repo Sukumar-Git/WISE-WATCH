@@ -18,6 +18,7 @@
     return n;
   };
 
+  const ME = { user: "", role: "" };   // who is signed in; set by loadMe()
   const state = {
     status: null,
     cams: {},          // id -> camera info
@@ -293,8 +294,8 @@
   $("#camClose").addEventListener("click", () => closeModal($("#camModal")));
 
   // ------------------------------------------------------------ tabs
-  const TABS = ["overview", "search", "unusual", "watch", "report", "follow", "videos", "timeline", "ask", "alerts"];
-  const TAB_NAMES = { overview: "Overview", search: "Search", unusual: "Unusual", watch: "Live Watch", report: "Night Report", follow: "Follow", videos: "Your videos", timeline: "Timeline", ask: "Ask & metrics", alerts: "Alerts & reports" };
+  const TABS = ["overview", "search", "unusual", "watch", "report", "follow", "videos", "timeline", "ask", "alerts", "audit"];
+  const TAB_NAMES = { overview: "Overview", search: "Search", unusual: "Unusual", watch: "Live Watch", report: "Night Report", follow: "Follow", videos: "Your videos", timeline: "Timeline", ask: "Ask & metrics", alerts: "Alerts & reports", audit: "Audit log" };
   function showTab(name, push = true) {
     if (!TABS.includes(name)) name = "overview";
     const changed = state.tab !== name;
@@ -316,6 +317,7 @@
     if (name === "follow") loadPeople();
     if (name === "unusual") { state.unseenUnusual = 0; updateBadge(); loadUnusual(); }
     if (name === "videos") loadVideos();
+    if (name === "audit") loadAudit();
     if (name !== "alerts" && window.__r3Loaded) import("/static/r3.js").then((m) => m.hide && m.hide());
     if (name === "timeline" || name === "ask" || name === "alerts") {
       // Phase 2 and 3 views are ES modules, loaded the first time they are opened
@@ -382,8 +384,9 @@
     const pp = $("#pillPhone");
     const wa = s.alerts && (s.alerts.whatsapp || s.alerts.telegram);
     pp.className = "pill " + (wa ? "ok" : "warn");
-    $(".pill-text", pp).textContent = s.alerts.whatsapp ? "WhatsApp on" : s.alerts.telegram ? "Telegram on" : "Alerts here only";
-    pp.title = wa ? "Alerts go to your phone" : "WhatsApp is not set up yet, so alerts show on this dashboard only";
+    $(".pill-text", pp).textContent = s.alerts.dashboard ? "Alerts on dashboard" : s.alerts.whatsapp ? "WhatsApp on" : s.alerts.telegram ? "Telegram on" : "Alerts here only";
+    pp.title = s.alerts.dashboard ? "Alerts from your watches show on this dashboard" : wa ? "Alerts go to your phone" : "WhatsApp is not set up yet, so alerts show on this dashboard only";
+    if (s.alerts.dashboard) pp.className = "pill ok";
 
     $("#phoneTitle").textContent = s.alerts.whatsapp ? "WhatsApp alerts are on" : "WhatsApp is not set up yet";
     $("#phoneText").innerHTML = s.alerts.whatsapp
@@ -397,7 +400,9 @@
     renderCamInfo();
   }
 
+  $("#ovAddVideo").addEventListener("click", () => { showTab("videos"); $("#videoFile").click(); });
   async function loadOverview() {
+    loadVideos();
     try {
       const o = await api("/api/overview");
       countTo($("#statEvents"), o.events);
@@ -484,10 +489,10 @@
       tile.append(im, off, el("span", { class: "cam-scan", "aria-hidden": "true" }),
         el("div", { class: "cam-top" },
           el("span", { class: "cam-name" }, el("span", { class: "dot " + (c.status === "running" ? "ok" : ""), "aria-hidden": "true" }), t(c.name)),
-          el("span", { class: "cam-live" }, el("span", { class: "rec", "aria-hidden": "true" }), "REC")),
+          el("span", { class: "cam-live", "aria-hidden": "true" }, el("span", { class: "rec" }), "REC")),
         el("div", { class: "cam-bar" },
-          el("span", { class: "cam-meta", text: camMeta(c) }),
-          el("span", { class: "cam-clock", text: "" })));
+          el("span", { class: "cam-meta", "aria-hidden": "true", text: camMeta(c) }),
+          el("span", { class: "cam-clock", "aria-hidden": "true", text: "" })));
       tile.addEventListener("click", () => openCam(c.id));
       box.append(tile);
     }
@@ -780,7 +785,10 @@
       $("#videoCount").textContent = vids.length ? t("{n} added", { n: fmtNum(vids.length) }) : "";
       list.replaceChildren(...vids.slice().reverse().map(videoRow));
       if (!vids.length) list.append(el("li", { class: "empty", text: "No videos added yet." }));
-      if (vids.some((v) => v.state === "reading") && state.tab === "videos") videoTimer = setTimeout(loadVideos, 1500);
+      const ov = $("#ovVideoList");          // the same videos, on the Overview, so nobody has to hunt for them
+      ov.replaceChildren(...vids.slice().reverse().slice(0, 4).map(videoRow));
+      if (!vids.length) ov.append(el("li", { class: "empty", text: "No videos added yet." }));
+      if (vids.some((v) => v.state === "reading") && (state.tab === "videos" || state.tab === "overview")) videoTimer = setTimeout(loadVideos, 1500);
     } catch (e) {
       list.replaceChildren(el("li", { class: "empty", text: e.message }));
     }
@@ -788,8 +796,9 @@
   function videoRow(v) {
     const reading = v.state === "reading";
     const pct = Math.round((v.progress || 0) * 100);
-    const del = el("button", { class: "icon-btn", type: "button", "aria-label": t("Delete {name} and its sightings", { name: v.name }) }, trashIcon());
-    del.addEventListener("click", async () => {
+    const mine = ME.role === "admin" || ME.role === "supervisor" || (v.owner && v.owner.toLowerCase() === ME.user.toLowerCase());   // a user deletes only their own
+    const del = mine ? el("button", { class: "icon-btn", type: "button", "aria-label": t("Delete {name} and its sightings", { name: v.name }) }, trashIcon()) : null;
+    if (del) del.addEventListener("click", async () => {
       try { await api(`/api/videos/${encodeURIComponent(v.id)}`, { method: "DELETE" }); toast(t("Video deleted"), t("{name} and its sightings are gone.", { name: v.name }), { ms: 3500 }); loadVideos(); loadStatus(); }
       catch (e) { toast("Could not delete the video", e.message, { error: true }); }
     });
@@ -892,6 +901,7 @@
     const map = {
       sent: ["sent", a.channel === "telegram" ? "Sent to Telegram" : "Sent to WhatsApp"],
       not_configured: ["here", "Shown here only"],
+      shown: ["here", "Shown on your dashboard"],
       sending: ["sending", "Sending"],
       failed: ["failed", "Not sent"],
     };
@@ -1228,12 +1238,61 @@
   }));
   try { if (localStorage.getItem("ww-layout") === "focus") document.querySelector('[data-layout="focus"]').click(); } catch (err) { /* private mode */ }
 
+  // ------------------------------------------------------------ audit log (admin)
+  const ROLE_NAMES = { admin: "admin", supervisor: "supervisor", operator: "operator" };
+  const AUDIT_KINDS = {
+    login: ["Signed in", "ok", "✔"], logout: ["Signed out", "ok", "↩"], action: ["Changed something", "warn", "✎"],
+    login_failed: ["Wrong password", "bad", "✖"], denied: ["Refused: wrong role (403)", "bad", "⛔"],
+    rate_limited: ["Slowed down: too many requests (429)", "bad", "⏱"], stream: ["Opened a live camera", "ok", "▶"],
+    recording: ["Opened a recording", "ok", "▣"], stream_refused: ["Too many live pictures open", "bad", "⛔"],
+  };
+  async function loadAudit() {
+    const rows = $("#auditRows"), info = $("#auditInfo"), kindSel = $("#auditKind");
+    const qs = new URLSearchParams({ limit: "200" });
+    if (kindSel.value) qs.set("kind", kindSel.value);
+    if ($("#auditUser").value.trim()) qs.set("user", $("#auditUser").value.trim());
+    if ($("#auditText").value.trim()) qs.set("q", $("#auditText").value.trim());
+    try {
+      const r = await api("/api/audit?" + qs);
+      if (kindSel.options.length <= 1) {
+        for (const k of r.kinds) kindSel.append(el("option", { value: k, text: t((AUDIT_KINDS[k] || [k])[0]) }));
+      }
+      rows.replaceChildren(...r.entries.map((e) => {
+        const k = AUDIT_KINDS[e.kind] || [e.kind, "warn", "•"];
+        const tr = el("tr");
+        tr.append(el("td", { text: fmtWhen(e.ts) }), el("td", { text: e.user }), el("td", { text: t(ROLE_NAMES[e.role] || e.role || "?") }));
+        tr.append(el("td", {}, el("span", { class: `audit-kind ${k[1]}` }, el("span", { class: "ico", "aria-hidden": "true", text: k[2] }), t(k[0]))));
+        tr.append(el("td", { class: "audit-detail", text: [e.target, e.detail].filter(Boolean).join(" · ") }), el("td", { text: e.ip }));
+        return tr;
+      }));
+      info.textContent = r.count ? N("{n} entry", "{n} entries", r.count) : t("Nothing in the log matches.");
+    } catch (e) {
+      rows.replaceChildren();
+      info.textContent = e.message;
+    }
+  }
+  $("#auditForm").addEventListener("submit", (e) => { e.preventDefault(); loadAudit(); });
+
   // ------------------------------------------------------------ who is signed in
   async function loadMe() {
     try {
       const me = await api("/api/me");
       const name = me.user || "admin";
-      $("#userName").textContent = `${name} (${me.role || "admin"})`;
+      ME.user = name; ME.role = me.role || "admin";
+      document.documentElement.dataset.role = ME.role;       // CSS hides every [data-admin] part from a user
+      if (ME.role !== "admin") {
+        // The audit log is for admins, and Ask & metrics for supervisors and admins: take them out of the view list,
+        // the 1-9 keys and the Ctrl K list (the server refuses them too)
+        const gone = ME.role === "supervisor" ? ["audit"] : ["audit", "ask"];
+        for (const g of gone) { const at = TABS.indexOf(g); if (at >= 0) TABS.splice(at, 1); }
+        if (gone.includes("ask")) {
+          const key = document.querySelector("#tab-alerts kbd");
+          if (key) key.textContent = "9";
+        }
+        if (gone.includes(state.tab)) showTab("overview");
+      }
+      loadVideos();                                           // delete buttons depend on who is signed in
+      $("#userName").textContent = `${name} (${t(ROLE_NAMES[ME.role] || ME.role)})`;
       $("#userAvatar").textContent = name.slice(0, 1).toUpperCase();
       if (!me.login) {
         $("#userText").textContent = "Login is switched off in config.yaml, so anyone who can open this page can see your cameras.";
@@ -1247,7 +1306,11 @@
           toast("You are on the starting password", "Change WISEWATCH_PASSWORD in the .env file before anyone else can reach this page.", { sev: "amber", ms: 9000 });
         }
       } else {
-        $("#userText").textContent = "To change your login, edit WISEWATCH_USERNAME and WISEWATCH_PASSWORD in the .env file. To give someone a view-only login, set WISEWATCH_VIEWER_PASSWORD there.";
+        $("#userText").textContent = ME.role === "admin"
+          ? t("To change a login, edit the .env file (WISEWATCH_PASSWORD_HASH, WISEWATCH_SUPERVISOR_PASSWORD, WISEWATCH_OPERATOR_PASSWORD) and start WiseWatch again.")
+          : ME.role === "supervisor"
+            ? t("You can use every view and manage everybody's watches and videos. The audit log and sample data are for admins.")
+            : t("You can search, set watches, add videos and see every camera. Settings, sample data and the access log are for admins.");
       }
     } catch (e) { /* the 401 path already sends you to the login page */ }
   }
@@ -1268,8 +1331,9 @@
     timeline: '<path d="M3 7h18M3 12h18M3 17h18"/><circle cx="8" cy="7" r="1.6"/><circle cx="15" cy="12" r="1.6"/>',
     ask: '<path d="M4 5.5h16v10H9l-5 4v-14Z"/><path d="M8.5 10.5h7"/>',
     alerts: '<path d="M12 3 2.8 19.5h18.4L12 3Z"/><path d="M12 10v4.5M12 17.2v.1"/>',
+    audit: '<path d="M12 3 4.5 6v5.5c0 4.4 3.1 8.2 7.5 9.5 4.4-1.3 7.5-5.1 7.5-9.5V6L12 3Z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
   };
-  const VIEW_HINT = { overview: "Cameras and today", search: "Find anything", unusual: "Falls, running, bags", watch: "Rules that ping you", report: "Last 24 hours", follow: "One person's path", videos: "Upload and search", timeline: "R1: all recordings, zones", ask: "R2: CLIP search, metrics", alerts: "R3: zone alerts, PDF, hash" };
+  const VIEW_HINT = { overview: "Cameras and today", search: "Find anything", unusual: "Falls, running, bags", watch: "Rules that ping you", report: "Last 24 hours", follow: "One person's path", videos: "Upload and search", timeline: "R1: all recordings, zones", ask: "R2: CLIP search, metrics", alerts: "R3: zone alerts, PDF, hash", audit: "Who did what, and when" };
   let palItems = [], palSel = 0;
   function palChoices(q) {
     const tx = q.trim(), lo = tx.toLowerCase();
@@ -1281,7 +1345,7 @@
     const views = TABS.map((v, i) => ({ group: "Go to", icon: v, label: t(TAB_NAMES[v]), hint: t(VIEW_HINT[v]), key: String(i + 1), run: () => showTab(v) }));
     const cams = Object.values(state.cams).map((c) => ({ group: "Cameras", icon: "camera", label: t("Open {name}", { name: t(c.name) }), hint: t(c.is_file ? "Sample video" : "Live"), run: () => openCam(c.id) }));
     const acts = [
-      { group: "Actions", icon: "run", label: t("Run the night report now"), hint: t("Night Report"), run: () => { showTab("report"); $("#runReport").click(); } },
+      ...(ME.role === "admin" || ME.role === "supervisor" ? [{ group: "Actions", icon: "run", label: t("Run the night report now"), hint: t("Night Report"), run: () => { showTab("report"); $("#runReport").click(); } }] : []),
       { group: "Actions", icon: "out", label: t("Sign out"), hint: t("Back to the login page"), run: () => { location.href = "/logout"; } },
     ];
     const match = (c) => !lo || c.label.toLowerCase().includes(lo) || (c.hint || "").toLowerCase().includes(lo);

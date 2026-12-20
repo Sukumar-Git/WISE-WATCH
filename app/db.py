@@ -143,6 +143,8 @@ class Database:
     EXTRA_COLUMNS = {
         "events": {"action": "TEXT", "plate": "TEXT", "plate_conf": "REAL", "tags": "TEXT"},
         "tracks": {"path": "TEXT", "plate": "TEXT", "plate_conf": "REAL", "action": "TEXT", "conf": "REAL"},
+        # who made a watch (login name) and with which role: a user's watch alerts only that user, on the dashboard
+        "watches": {"owner": "TEXT", "owner_role": "TEXT"},
     }
 
     def _migrate(self):
@@ -265,14 +267,20 @@ class Database:
             self.conn.commit()
 
     # --- watches ----------------------------------------------------------------
-    def add_watch(self, text: str, rule: dict) -> int:
-        cur = self.execute("INSERT INTO watches (text, rule, active, created_ts) VALUES (?,?,1,?)",
-                           (text, json.dumps(rule), time.time()))
+    def add_watch(self, text: str, rule: dict, owner: str | None = None, owner_role: str | None = None) -> int:
+        cur = self.execute("INSERT INTO watches (text, rule, active, created_ts, owner, owner_role) VALUES (?,?,1,?,?,?)",
+                           (text, json.dumps(rule), time.time(), owner, owner_role))
         return int(cur.lastrowid)
 
-    def watches(self, active_only: bool = False) -> list[dict]:
-        sql = "SELECT * FROM watches" + (" WHERE active=1" if active_only else "") + " ORDER BY id DESC"
-        rows = self.query(sql)
+    def watches(self, active_only: bool = False, owner: str | None = None) -> list[dict]:
+        """owner given: only that login's watches (what a user sees). None: all of them (admin, and the checker)."""
+        where, params = [], []
+        if active_only:
+            where.append("active=1")
+        if owner is not None:
+            where.append("owner = ?"); params.append(owner)
+        sql = "SELECT * FROM watches" + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY id DESC"
+        rows = self.query(sql, params)
         for r in rows:
             r["rule"] = json.loads(r["rule"])
         return rows
