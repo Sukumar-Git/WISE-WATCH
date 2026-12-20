@@ -10,6 +10,10 @@
   add({
     "Language and comfort settings": "భాష మరియు సౌకర్య సెట్టింగ్‌లు",
     "Language": "భాష",
+    "Theme": "థీమ్",
+    "Light": "లైట్",
+    "Dark": "డార్క్",
+    "System": "సిస్టమ్",
     "Text size": "అక్షరాల పరిమాణం",
     "Normal": "సాధారణం",
     "Large": "పెద్దది",
@@ -463,6 +467,26 @@
     "Vehicle": "వాహనం", "Other": "ఇతరం",
   });
 
+
+  // ===== first-run tour =====
+  add({
+    "Welcome to WiseWatch": "WiseWatch కు స్వాగతం",
+    "Your cameras, searchable in plain words. This tour has 5 short steps.": "మీ కెమెరాలను సాధారణ మాటలతో వెతకవచ్చు. ఈ టూర్‌లో 5 చిన్న దశలు ఉన్నాయి.",
+    "See every camera": "ప్రతి కెమెరాను చూడండి",
+    "Overview shows today's numbers and a live wall of all your cameras. Click a camera to open it bigger.": "ఓవర్‌వ్యూలో ఈరోజు లెక్కలు, మీ అన్ని కెమెరాల లైవ్ వాల్ కనిపిస్తాయి. పెద్దగా చూడటానికి కెమెరాపై క్లిక్ చేయండి.",
+    "Search in plain words": "సాధారణ మాటలతో వెతకండి",
+    "Type things like “red bike at the main gate”. Press Ctrl K from anywhere to search or jump to a view.": "“red bike at the main gate” లాంటివి టైప్ చేయండి. ఎక్కడినుంచైనా వెతకడానికి లేదా వేరే వ్యూకి వెళ్లడానికి Ctrl K నొక్కండి.",
+    "Know when it matters": "ముఖ్యమైనప్పుడు తెలుసుకోండి",
+    "Unusual shows running, falls, bags left behind and loitering. Live Watch sends you a WhatsApp message for anything you ask it to watch for.": "అసాధారణం విభాగంలో పరుగెత్తడం, పడిపోవడం, వదిలివెళ్లిన బ్యాగులు, ఎక్కువసేపు తిరగడం కనిపిస్తాయి. మీరు చెప్పిన వాటిపై లైవ్ వాచ్ WhatsApp సందేశం పంపుతుంది.",
+    "Make it comfortable": "మీకు అనుకూలంగా మార్చుకోండి",
+    "The Aa button changes the language, theme, text size and spoken alerts. You can replay this tour from your profile menu.": "Aa బటన్‌తో భాష, థీమ్, అక్షరాల పరిమాణం, మాటల అలర్ట్‌లను మార్చవచ్చు. ఈ టూర్‌ను ప్రొఫైల్ మెనూ నుండి మళ్లీ చూడవచ్చు.",
+    "Next": "తర్వాత",
+    "Back": "వెనుకకు",
+    "Skip": "దాటవేయి",
+    "Done": "పూర్తయింది",
+    "Step {n} of {total}": "దశ {n} / {total}",
+    "Replay the tour": "టూర్ మళ్లీ చూడండి",
+  });
 
   (window.WW_I18N = window.WW_I18N || {}).te = D;
 })();

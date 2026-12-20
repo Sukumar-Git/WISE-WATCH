@@ -29,4 +29,25 @@
   }
   root.dataset.contrast = contrast;
   root.dataset.motion = get("ww-motion") === "reduce" ? "reduce" : "auto";
+
+  // theme: "light", "dark" or "system" (follow the computer). data-theme always holds the resolved
+  // "light" or "dark", so the CSS only ever has two cases; data-theme-pref holds what the person chose.
+  var mq = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+  function resolve(pref) { return pref === "dark" || (pref === "system" && mq && mq.matches) ? "dark" : "light"; }
+  function applyTheme(pref) {
+    root.dataset.themePref = pref;
+    var theme = resolve(pref);
+    root.dataset.theme = theme;
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#0E1218" : "#FCFDFE");
+    try { document.dispatchEvent(new CustomEvent("ww-theme", { detail: { pref: pref, theme: theme } })); } catch (e) { /* old browser */ }
+  }
+  var pref = get("ww-theme");
+  if (pref !== "light" && pref !== "dark" && pref !== "system") pref = "system";
+  applyTheme(pref);
+  if (mq) {
+    var onChange = function () { if (root.dataset.themePref === "system") applyTheme("system"); };
+    if (mq.addEventListener) mq.addEventListener("change", onChange); else if (mq.addListener) mq.addListener(onChange);
+  }
+  window.WWTheme = { apply: function (p) { set("ww-theme", p); applyTheme(p); }, pref: function () { return root.dataset.themePref; } };
 })();

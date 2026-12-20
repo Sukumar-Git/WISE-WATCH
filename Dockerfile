@@ -1,4 +1,4 @@
-# WiseWatch in one container:  docker compose up
+# WiseWatch in one container:  docker compose up --build
 FROM python:3.12-slim
 
 # libraries OpenCV needs
@@ -19,5 +19,5 @@ USER wisewatch
 ENV WISEWATCH_HOST=0.0.0.0 WISEWATCH_PORT=8000 WISEWATCH_NO_BROWSER=1 YOLO_CONFIG_DIR=/tmp PYTHONUNBUFFERED=1
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=120s \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/login')"
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"
 CMD ["python", "-m", "app"]

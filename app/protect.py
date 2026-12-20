@@ -26,6 +26,7 @@ import numpy as np
 
 KEEP_RECENT = 200          # entries kept in memory for the admin page
 MAX_LOG_BYTES = 2_000_000  # the log file is cut to its newest half when it grows past this
+ALWAYS_LOG = frozenset({"action", "login", "login_failed", "logout", "denied", "rate_limited"})   # never merged
 SAME_STREAM_SECONDS = 60   # reopening the same camera within this time is one log line, not many
 OVERLAY_CACHE = 16         # stamped overlays remembered (one per person, picture size and minute)
 
@@ -68,13 +69,14 @@ class Protection:
             pass
 
     def log(self, user: str | None, role: str | None, kind: str, target: str, ip: str = "", detail: str = ""):
-        """kind: 'stream' (live camera), 'recording' (saved video), 'stream_refused'. Repeats are merged."""
+        """kind: 'stream' (live camera), 'recording' (saved video), 'stream_refused'; repeats are merged.
+        Critical actions (ALWAYS_LOG: action, login, login_failed, logout, denied, rate_limited) are each kept."""
         if not self.audit:
             return
         now = time.time()
         key = (user, kind, target)
         with self._lock:
-            if now - self._last_logged.get(key, 0) < SAME_STREAM_SECONDS:
+            if kind not in ALWAYS_LOG and now - self._last_logged.get(key, 0) < SAME_STREAM_SECONDS:
                 return
             self._last_logged[key] = now
             if len(self._last_logged) > 2000:   # bounded: forget the oldest half

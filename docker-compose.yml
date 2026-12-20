@@ -1,17 +1,24 @@
-# One command:  docker compose up
+# One command:  docker compose up --build
 # Then open http://127.0.0.1:8000 . Stop with Ctrl+C. Your data stays in the two volumes below.
+#
+# BEFORE you put this on a server: copy .env.example to .env and set WISEWATCH_PASSWORD.
+# WiseWatch refuses to start on a public address with the built-in password.
 services:
   wisewatch:
     build: .
     image: wisewatch
     ports:
-      - "127.0.0.1:${WISEWATCH_PORT:-8000}:8000"   # only this computer can open it
+      # only this computer can open it. For other computers put a HTTPS proxy (Caddy, nginx) in front,
+      # or change the left side to "0.0.0.0:8000".
+      - "127.0.0.1:${WISEWATCH_PORT:-8000}:8000"
     env_file:
-      - path: .env          # your login and keys (see .env.example). Without it the defaults are used.
+      - path: .env          # your login and keys (see .env.example)
         required: false
     environment:
       WISEWATCH_HOST: 0.0.0.0
       WISEWATCH_PORT: "8000"
+      # 0.0.0.0 inside the container is not "public": the port above decides who can reach it
+      WISEWATCH_ALLOW_DEFAULT_PASSWORD: "${WISEWATCH_ALLOW_DEFAULT_PASSWORD:-0}"
     volumes:
       - data:/app/data      # database, pictures, uploads, session key
       - models:/app/models  # the CLIP model is downloaded once and kept here

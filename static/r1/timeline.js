@@ -2,8 +2,12 @@
 import { VEHICLES } from "./yolo.js";
 
 const LABEL_W = 150, AXIS_H = 24, LANE_H = 40, PAD = 8;
-const COL = { person: "#15803D", vehicle: "#B45309", other: "#1D4ED8", hit: "#B91C1C", grid: "rgba(17,24,39,.10)",
-  text: "#374151", muted: "#4B5563", lane: "#FFFFFF", laneSel: "#E7EFFF", play: "#111827" };
+const LIGHT = { person: "#15803D", vehicle: "#B45309", other: "#1D4ED8", hit: "#B91C1C", grid: "rgba(17,24,39,.10)",
+  text: "#374151", muted: "#4B5563", lane: "#FFFFFF", laneSel: "#E7EFFF", play: "#111827", sel: "#0846D9", band: "rgba(17,24,39,.06)", busy: "rgba(180,83,9,.30)" };
+const DARK = { person: "#4ADE80", vehicle: "#FBBF24", other: "#7FA6FF", hit: "#F87171", grid: "rgba(232,236,242,.12)",
+  text: "#CDD4DE", muted: "#A3AEBF", lane: "#131820", laneSel: "#1C2740", play: "#E8ECF2", sel: "#7FA6FF", band: "rgba(232,236,242,.08)", busy: "rgba(251,191,36,.35)" };
+let COL = LIGHT;
+const pickPalette = () => { COL = document.documentElement.dataset.theme === "dark" || document.documentElement.dataset.contrast === "high" ? DARK : LIGHT; };
 
 function kind(c) { return c === 0 ? "person" : VEHICLES.has(c) ? "vehicle" : "other"; }
 
@@ -14,6 +18,7 @@ export class Timeline {
     this.view = null; this.full = null; this.focusHit = null;
     this._bind();
     new ResizeObserver(() => this.draw()).observe(canvas);
+    document.addEventListener("ww-theme", () => this.draw());
   }
 
   setRecs(recs) {
@@ -36,6 +41,7 @@ export class Timeline {
   ms(x) { const w = this.c.clientWidth - LABEL_W - PAD; return this.view[0] + ((x - LABEL_W) / w) * (this.view[1] - this.view[0]); }
 
   draw() {
+    pickPalette();
     const dpr = window.devicePixelRatio || 1;
     const W = this.c.clientWidth, H = AXIS_H + Math.max(3, this.recs.length) * LANE_H + 6;
     this.c.style.height = H + "px";
@@ -68,7 +74,7 @@ export class Timeline {
     const sel = r.id === this.sel;
     g.fillStyle = sel ? COL.laneSel : COL.lane;
     g.fillRect(0, y + 2, W, LANE_H - 4);
-    g.fillStyle = sel ? "#0846D9" : COL.text;
+    g.fillStyle = sel ? COL.sel : COL.text;
     const name = r.name.length > 18 ? r.name.slice(0, 17) + "…" : r.name;
     g.fillText(name, 10, y + LANE_H / 2 - 6);
     g.fillStyle = COL.muted; g.font = "11px Inter, system-ui, sans-serif";
@@ -77,7 +83,7 @@ export class Timeline {
     if (!r.duration) return;
     const xa = Math.max(LABEL_W, this.x(r.startMs)), xb = Math.min(W - PAD, this.x(r.startMs + r.duration * 1000));
     if (xb <= xa) return;
-    g.fillStyle = "rgba(17,24,39,.06)";
+    g.fillStyle = COL.band;
     g.fillRect(xa, y + 6, xb - xa, LANE_H - 12);
     if (r.index) {
       // bucket detections per pixel column, three rows: person / vehicle / other
@@ -97,7 +103,7 @@ export class Timeline {
       }
       g.globalAlpha = 1;
     } else if (r.progress != null) {
-      g.fillStyle = "rgba(180,83,9,.30)";
+      g.fillStyle = COL.busy;
       g.fillRect(xa, y + 6, (xb - xa) * r.progress, LANE_H - 12);
     }
     // search hits

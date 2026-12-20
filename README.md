@@ -78,6 +78,9 @@ A real environment variable wins over the same name in `.env`. Docker reads the 
 
 ## What you see
 
+- **Light, dark or system:** open the **Aa** button at the top (it is on the login page too) and pick
+  **Light**, **Dark** or **System**. System follows your computer and changes by itself when your computer
+  switches at sunset. The choice is kept in this browser only.
 - **Login page:** the cameras stay locked until you sign in. Tick "Keep me signed in" to stay in
   for 30 days, otherwise you are asked again after 12 hours. Sign out from the round button at
   the top right. Five wrong passwords in a row pause sign-in for a minute.
@@ -251,6 +254,40 @@ Sightings and pictures older than `storage: keep_days` (30 by default) are clean
 
 ---
 
+## Deploy it (server or Docker)
+
+WiseWatch runs the same way on a laptop and on a server. Before other people can reach it:
+
+1. **Set your own password.** Copy `.env.example` to `.env` and set `WISEWATCH_PASSWORD` (and
+   `WISEWATCH_USERNAME`). WiseWatch refuses to start on a non-local address (`WISEWATCH_HOST=0.0.0.0`) while the
+   built-in password is still in use.
+2. **Turn the demo off:** `demo: enabled: false` in `config.yaml`, and point `cameras:` at your real cameras.
+3. **Put HTTPS in front** (Caddy, nginx or a cloud load balancer) and set `FORWARDED_ALLOW_IPS=` to the proxy's
+   address. Behind HTTPS the sign-in cookie is marked `Secure`. Live pictures are a stream, so turn proxy
+   buffering off for `/api/cameras/` and for `/ws` (websocket upgrade).
+4. **Start it:**
+
+```
+docker compose up --build -d
+```
+
+The container needs no browser, keeps the database, pictures and uploads in the `data` volume and the CLIP model
+in the `models` volume, and answers `GET /healthz` (no login, no private data) for Docker, load balancers and
+uptime checks. Without Docker: `WISEWATCH_HOST=0.0.0.0 python -m app` after `pip install -r requirements.txt`.
+
+Environment settings (they win over `config.yaml`): `WISEWATCH_HOST`, `WISEWATCH_PORT`, `WISEWATCH_NO_BROWSER=1`,
+`WISEWATCH_NO_CLIP=1` (skip the picture-embedding search on a very small server), `FORWARDED_ALLOW_IPS`.
+
+Back up the `data` volume (`wisewatch.db`, `snapshots/`, `session.key`). The database is cleaned every night
+(`storage: keep_days`), so it stays small on a real deployment.
+
+Speed notes for a server: pages and API answers are compressed, the dashboard numbers are kept for 5 seconds,
+the search table of the picture-embedding search grows as new objects are seen instead of being rebuilt,
+and the busy queries have indexes. A few seconds after the very first start the CLIP search table is built once
+(about 6 seconds for 75,000 objects); after that, questions take well under a second.
+
+---
+
 ## How it works
 
 ```mermaid
@@ -290,6 +327,27 @@ flowchart LR
 7. Search turns your words into filters (thing, colour, place, time, plate). No chatbot is used.
 
 The detection models are already in the `models` folder. Only CLIP (for **Ask**) is downloaded, once, on the first start.
+
+---
+
+## Protecting streams and recordings
+
+Every live picture is **stamped with the name of the person watching and the time**, tiled over the
+whole picture. Each person gets their own stamped copy (the camera's own picture is not changed), so if
+a screen recording or phone photo leaks, it shows whose login it came from. This applies to the camera
+wall, the big camera view and the viewer page.
+
+- **Who watched what:** every time a login opens a live camera or a saved recording, WiseWatch notes
+  the name, the camera, the time and the address. Admins can read the list at `/api/protection`
+  (it also shows how many live pictures each login has open). The file is `data/access_log.jsonl`.
+- **Limit per login:** one login can hold `max_streams_per_user` live pictures open at once (10 by default).
+  More than that is refused with "429", so one stolen login cannot pull every camera many times over.
+- **Recordings:** sent so that browsers and proxies keep no copy, and the video player's download button
+  is hidden. Viewers cannot open recordings at all.
+- **Settings:** the `protection:` block in `config.yaml` switches each part on or off.
+
+Honest limit: nothing can stop someone from filming their own screen. The stamp is there so that a
+leak can be traced, not prevented. The hidden download button is a courtesy, not a lock.
 
 ---
 

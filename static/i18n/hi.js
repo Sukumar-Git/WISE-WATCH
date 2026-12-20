@@ -10,6 +10,10 @@
   add({
     "Language and comfort settings": "भाषा और सुविधा सेटिंग",
     "Language": "भाषा",
+    "Theme": "थीम",
+    "Light": "हल्का",
+    "Dark": "गहरा",
+    "System": "सिस्टम",
     "Text size": "अक्षरों का आकार",
     "Normal": "सामान्य",
     "Large": "बड़ा",
@@ -462,6 +466,26 @@
     "Vehicle": "वाहन", "Other": "अन्य",
   });
 
+
+  // ===== first-run tour =====
+  add({
+    "Welcome to WiseWatch": "WiseWatch में आपका स्वागत है",
+    "Your cameras, searchable in plain words. This tour has 5 short steps.": "आपके कैमरे, सीधे शब्दों में खोजे जा सकते हैं। इस टूर में 5 छोटे कदम हैं।",
+    "See every camera": "हर कैमरा देखें",
+    "Overview shows today's numbers and a live wall of all your cameras. Click a camera to open it bigger.": "ओवरव्यू में आज के आँकड़े और आपके सभी कैमरों की लाइव दीवार दिखती है। बड़ा देखने के लिए किसी कैमरे पर क्लिक करें।",
+    "Search in plain words": "सीधे शब्दों में खोजें",
+    "Type things like “red bike at the main gate”. Press Ctrl K from anywhere to search or jump to a view.": "“red bike at the main gate” जैसा कुछ लिखें। कहीं से भी खोजने या किसी दृश्य पर जाने के लिए Ctrl K दबाएँ।",
+    "Know when it matters": "ज़रूरी बात की खबर पाएँ",
+    "Unusual shows running, falls, bags left behind and loitering. Live Watch sends you a WhatsApp message for anything you ask it to watch for.": "असामान्य में दौड़ना, गिरना, छोड़े गए बैग और देर तक खड़े रहना दिखता है। लाइव वॉच आपके बताए किसी भी मामले पर WhatsApp संदेश भेजता है।",
+    "Make it comfortable": "इसे अपने हिसाब से बनाएँ",
+    "The Aa button changes the language, theme, text size and spoken alerts. You can replay this tour from your profile menu.": "Aa बटन से भाषा, थीम, अक्षरों का आकार और बोले जाने वाले अलर्ट बदलें। यह टूर आप प्रोफ़ाइल मेनू से फिर देख सकते हैं।",
+    "Next": "आगे",
+    "Back": "पीछे",
+    "Skip": "छोड़ें",
+    "Done": "पूरा हुआ",
+    "Step {n} of {total}": "चरण {n} / {total}",
+    "Replay the tour": "टूर फिर देखें",
+  });
 
   (window.WW_I18N = window.WW_I18N || {}).hi = D;
 })();

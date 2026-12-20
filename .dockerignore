@@ -14,3 +14,8 @@ data/perf
 models/clip_b32_datacomp.ts
 tests
 docs
+.venv
+.venv-*
+*.log
+data/snapshots/*
+!data/snapshots/sample/

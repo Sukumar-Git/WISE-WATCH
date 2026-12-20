@@ -53,6 +53,63 @@
 }
 html.slim { --side-w: 64px; }
 
+/* ---------- dark theme: data-theme="dark" is set by boot.js (Light / Dark / System choice in the Aa menu) ---------- */
+html[data-theme="dark"] {
+  --bg: #0E1218;
+  --bg-2: #171C25;
+  --panel: #131820;
+  --panel-2: #10151C;
+  --panel-3: #1F2632;
+  --line: #222A36;
+  --line-2: #2D3745;
+  --line-3: #4A5668;
+  --ink: #E8ECF2;
+  --ink-2: #CDD4DE;
+  --muted: #A3AEBF;
+  --subtle: #8E9BAE;
+  --accent: #3F72F2;
+  --accent-2: #5B87F5;
+  --accent-ink: #FFFFFF;
+  --accent-soft: rgba(91, 135, 245, .16);
+  --green: #4ADE80;
+  --green-soft: rgba(74, 222, 128, .13);
+  --amber: #FBBF24;
+  --amber-soft: rgba(251, 191, 36, .13);
+  --warn-ink: #FCD34D;
+  --red: #F87171;
+  --red-soft: rgba(248, 113, 113, .14);
+  --blue: #7FA6FF;
+  --blue-soft: rgba(127, 166, 255, .16);
+  --detect: #6C9BFF;
+  --shadow: 0 2px 8px rgba(0, 0, 0, .35);
+  --shadow-lg: 0 12px 32px -8px rgba(0, 0, 0, .6);
+  color-scheme: dark;
+}
+html[data-theme="dark"] .topbar { background: rgba(14, 18, 24, .92); }
+html[data-theme="dark"] .scrim { background: rgba(0, 0, 0, .6); }
+html[data-theme="dark"] .btn-primary:active { background: #2A58D4; }
+html[data-theme="dark"] .kpis .kpi:hover { background: var(--panel-3); }
+html[data-theme="dark"] .tip { background: var(--ink); color: #0E1218; }
+/* status colours are light in dark mode, so the text on them must be dark */
+html[data-theme="dark"] .tab-badge, html[data-theme="dark"] .tab-badge.amber,
+html[data-theme="dark"] .cam-flag, html[data-theme="dark"] .cam-flag.red,
+html[data-theme="dark"] .badge.amber, html[data-theme="dark"] .tag.amber,
+html[data-theme="dark"] .badge.red, html[data-theme="dark"] .tag.red,
+html[data-theme="dark"] .btn.done { color: #0E1218; }
+html[data-theme="dark"] .pill.ok .dot, html[data-theme="dark"] .dot.ok { box-shadow: 0 0 0 3px rgba(74, 222, 128, .18); }
+html[data-theme="dark"] .pill.bad { border-color: rgba(248, 113, 113, .45); }
+html[data-theme="dark"] .chip.count { border-color: rgba(91, 135, 245, .5); color: var(--blue); }
+html[data-theme="dark"] .chip.amber { border-color: rgba(251, 191, 36, .45); }
+html[data-theme="dark"] .card.sev-amber { border-color: rgba(251, 191, 36, .5); }
+html[data-theme="dark"] .card.sev-red { border-color: rgba(248, 113, 113, .6); }
+html[data-theme="dark"] .login-msg { border-color: rgba(248, 113, 113, .4); }
+html[data-theme="dark"] .login-msg.ok { border-color: rgba(74, 222, 128, .4); }
+html[data-theme="dark"] .drop:hover, html[data-theme="dark"] .drop.over { background: rgba(91, 135, 245, .08); }
+html[data-theme="dark"] .link, html[data-theme="dark"] .prefs-aa { color: var(--blue); }
+html[data-theme="dark"] .brand .mark { filter: brightness(1.6) saturate(.9); }
+html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea { color-scheme: dark; }
+html[data-theme="dark"] input::placeholder { color: var(--subtle); }
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
@@ -463,6 +520,9 @@ html.slim .tabs { margin-top: 12px; }
 .row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .row-title { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 6px; }
 .row-sub { color: var(--muted); font-size: 12.5px; }
+.row-item { min-width: 0; }
+.row-title, .row-sub { min-width: 0; overflow-wrap: anywhere; }   /* a long file name wraps instead of widening a 360 px phone screen */
+input[type="file"] { max-width: 100%; min-width: 0; }
 .row-actions { display: flex; align-items: center; gap: 6px; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
 .status { align-self: flex-start; margin-top: 4px; padding: 2px 8px; border-radius: 5px; font: 700 12px/1.5 var(--font); }
@@ -668,7 +728,9 @@ html.slim .tabs { margin-top: 12px; }
   .top-right .pill { display: none !important; }
 }
 @media (max-width: 640px) {
-  .topbar { gap: 8px; }
+  .topbar { gap: 8px; padding: 0 12px; }
+  .cmd { min-width: 0; margin-left: 0; }          /* lets the search box shrink so the account button stays on a 360 px phone */
+  .top-right { flex: none; gap: 6px; }
   .crumb { display: none; }
   .cmd-key { display: none; }
   .col-side { grid-template-columns: minmax(0, 1fr); }
@@ -872,3 +934,4 @@ body[data-view="timeline"] .col-side, body[data-view="ask"] .col-side, body[data
 .r3-net-big.ok { color: var(--green); } .r3-net-big.bad { color: var(--red); }
 .r3-net-list { list-style: none; margin: 8px 0 0; padding: 0; font: 11.5px/1.5 ui-monospace, Consolas, monospace; color: var(--muted); max-height: 110px; overflow: auto; }
 @media (max-width: 900px) { .r3-alert { grid-template-columns: 96px minmax(0, 1fr); } .r3-alert .r1-res-act { grid-column: 1 / -1; } }
+.p2-card { min-width: 0; overflow-x: auto; }   /* the accuracy table scrolls inside its card on a phone, not the whole page */

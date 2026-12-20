@@ -10,8 +10,8 @@
   <meta name="site-kind" content="software">
   <link rel="icon" href="/static/img/favicon.png" type="image/png">
   <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css?v=light1">
-  <link rel="stylesheet" href="/static/access.css?v=light1">
+  <link rel="stylesheet" href="/static/style.css?v=theme4">
+  <link rel="stylesheet" href="/static/access.css?v=theme4">
   <script src="/static/boot.js"></script>
   <script>try { if (localStorage.getItem("ww-side") === "slim") document.documentElement.classList.add("slim"); } catch (e) {}</script>
 </head>
@@ -131,6 +131,7 @@
             <p class="menu-title">Signed in as <span id="userName">admin</span></p>
             <p class="menu-text" id="userText">Your login lives in the .env file.</p>
             <div class="menu-actions">
+              <button class="btn btn-sm" id="tourBtn" type="button">Replay the tour</button>
               <a class="btn btn-sm" id="logoutBtn" href="/logout">Sign out</a>
             </div>
           </div>
@@ -624,5 +625,6 @@
   <script src="/static/i18n.js"></script>
   <script src="/static/access.js"></script>
   <script src="/static/app.js"></script>
+  <script src="/static/onboarding.js"></script>
 </body>
 </html>
