@@ -233,7 +233,7 @@ def test_report_flags(settings, db):
         for i in range(5):
             ev(db, "person", None, "walkway", "cam2", ts=at(9, i, days_ago=d))
     now = time.time()
-    spike = now - 3 * 3600
+    spike = (now - 3 * 3600) // 3600 * 3600 + 600  # all 40 inside one hour, whatever the time is now
     for i in range(40):
         ev(db, "person", None, "walkway", "cam2", ts=spike + i)
     ev(db, "person", None, "main gate", "cam1", ts=now - 3600 * 1.5, track="late")

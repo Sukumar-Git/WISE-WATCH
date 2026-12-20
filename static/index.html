@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WiseWatch: search your CCTV and catch unusual activity</title>
   <meta name="description" content="WiseWatch watches your CCTV cameras on this computer: search the footage in plain words, read number plates, flag running, falls, bags left behind and loitering, and get a WhatsApp ping when it matters.">
-  <meta name="theme-color" content="#06080B">
+  <meta name="theme-color" content="#FCFDFE">
   <meta name="page-type" content="software">
   <meta name="site-kind" content="software">
-  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/img/favicon.png" type="image/png">
   <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css">
-  <link rel="stylesheet" href="/static/access.css">
+  <link rel="stylesheet" href="/static/style.css?v=light1">
+  <link rel="stylesheet" href="/static/access.css?v=light1">
   <script src="/static/boot.js"></script>
   <script>try { if (localStorage.getItem("ww-side") === "slim") document.documentElement.classList.add("slim"); } catch (e) {}</script>
 </head>
@@ -22,11 +22,7 @@
   <aside class="side" id="side" aria-label="Main menu">
     <div class="side-top">
       <a class="brand" href="#overview" data-go="overview" aria-label="WiseWatch overview">
-        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
-          <rect x="2.5" y="2.5" width="27" height="27" rx="8" fill="none" stroke="currentColor" stroke-width="2"/>
-          <path d="M7 16s3.4-6 9-6 9 6 9 6-3.4 6-9 6-9-6-9-6Z" fill="none" stroke="currentColor" stroke-width="2"/>
-          <circle cx="16" cy="16" r="2.6" fill="currentColor"/>
-        </svg>
+        <img class="mark" src="/static/img/wisewatch-mark-sm.png" width="36" height="19" alt="" decoding="async">
         <span class="brand-name">WiseWatch</span>
       </a>
       <button class="icon-btn side-close" id="sideClose" type="button" aria-label="Close the menu">
@@ -420,7 +416,7 @@
               <h3>Recordings</h3>
               <div class="r1-tools">
                 <label class="muted">Check every
-                  <select id="r1Fps"><option value="2">0.5 s</option><option value="4" selected>0.25 s</option></select>
+                  <select id="r1Fps"><option value="1">1 s (fastest)</option><option value="2">0.5 s</option><option value="4" selected>0.25 s</option></select>
                 </label>
                 <label class="r1-toggle"><input type="checkbox" id="r1Keep" checked> Keep a copy in this browser</label>
                 <button class="btn btn-sm" id="r1Samples" type="button">Load 3 samples</button>
@@ -547,6 +543,8 @@
             </div>
           </div>
         </section>
+
+
 
       </div>
 

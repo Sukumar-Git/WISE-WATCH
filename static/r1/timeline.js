@@ -2,8 +2,8 @@
 import { VEHICLES } from "./yolo.js";
 
 const LABEL_W = 150, AXIS_H = 24, LANE_H = 40, PAD = 8;
-const COL = { person: "#2EE6C5", vehicle: "#FFB547", other: "#5AA9FF", hit: "#FF5D6C", grid: "rgba(148,163,184,.12)",
-  text: "#A8B3C1", muted: "#6E7B8C", lane: "#0D1117", laneSel: "#121A22", play: "#E9EEF4" };
+const COL = { person: "#15803D", vehicle: "#B45309", other: "#1D4ED8", hit: "#B91C1C", grid: "rgba(17,24,39,.10)",
+  text: "#374151", muted: "#4B5563", lane: "#FFFFFF", laneSel: "#E7EFFF", play: "#111827" };
 
 function kind(c) { return c === 0 ? "person" : VEHICLES.has(c) ? "vehicle" : "other"; }
 
@@ -68,7 +68,7 @@ export class Timeline {
     const sel = r.id === this.sel;
     g.fillStyle = sel ? COL.laneSel : COL.lane;
     g.fillRect(0, y + 2, W, LANE_H - 4);
-    g.fillStyle = sel ? "#E9EEF4" : COL.text;
+    g.fillStyle = sel ? "#0846D9" : COL.text;
     const name = r.name.length > 18 ? r.name.slice(0, 17) + "…" : r.name;
     g.fillText(name, 10, y + LANE_H / 2 - 6);
     g.fillStyle = COL.muted; g.font = "11px Inter, system-ui, sans-serif";
@@ -77,7 +77,7 @@ export class Timeline {
     if (!r.duration) return;
     const xa = Math.max(LABEL_W, this.x(r.startMs)), xb = Math.min(W - PAD, this.x(r.startMs + r.duration * 1000));
     if (xb <= xa) return;
-    g.fillStyle = "rgba(148,163,184,.08)";
+    g.fillStyle = "rgba(17,24,39,.06)";
     g.fillRect(xa, y + 6, xb - xa, LANE_H - 12);
     if (r.index) {
       // bucket detections per pixel column, three rows: person / vehicle / other
@@ -97,7 +97,7 @@ export class Timeline {
       }
       g.globalAlpha = 1;
     } else if (r.progress != null) {
-      g.fillStyle = "rgba(255,181,71,.35)";
+      g.fillStyle = "rgba(180,83,9,.30)";
       g.fillRect(xa, y + 6, (xb - xa) * r.progress, LANE_H - 12);
     }
     // search hits

@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sign in to WiseWatch</title>
   <meta name="description" content="Sign in to WiseWatch, the CCTV search and alert dashboard that runs on this computer.">
-  <meta name="theme-color" content="#06080B">
+  <meta name="theme-color" content="#FCFDFE">
   <meta name="robots" content="noindex">
-  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/img/favicon.png" type="image/png">
   <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css">
-  <link rel="stylesheet" href="/static/access.css">
+  <link rel="stylesheet" href="/static/style.css?v=light1">
+  <link rel="stylesheet" href="/static/access.css?v=light1">
   <script src="/static/boot.js"></script>
 </head>
 <body class="login-page">
@@ -19,11 +19,7 @@
     <section class="login-side" aria-labelledby="loginTitle">
       <div class="login-box" data-enter>
         <a class="brand" href="/login" aria-label="WiseWatch">
-          <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
-            <rect x="2.5" y="2.5" width="27" height="27" rx="8" fill="none" stroke="currentColor" stroke-width="2"/>
-            <path d="M7 16s3.4-6 9-6 9 6 9 6-3.4 6-9 6-9-6-9-6Z" fill="none" stroke="currentColor" stroke-width="2"/>
-            <circle cx="16" cy="16" r="2.6" fill="currentColor"/>
-          </svg>
+          <img class="mark" src="/static/img/wisewatch-mark-sm.png" width="36" height="19" alt="" decoding="async">
           <span class="brand-name">WiseWatch</span>
         </a>
 
@@ -75,25 +71,6 @@
       <p class="login-foot">Runs on this computer. Nothing is sent to the internet.</p>
     </section>
 
-    <section class="login-feed" aria-hidden="true">
-      <div class="feed-frame">
-        <img src="/static/login-feed.jpg" alt="" width="768" height="576">
-        <span class="det d1"><b>Person · brown</b></span>
-        <span class="det d2"><b>Person · light blue</b></span>
-        <span class="det d3 warn"><b>Loitering · 4 min</b></span>
-        <span class="det d4"><b>Van · white</b></span>
-        <span class="feed-scan"></span>
-        <div class="feed-top">
-          <span class="feed-cam"><i class="dot ok"></i>Courtyard camera</span>
-          <span class="feed-rec"><i class="rec"></i>REC <time id="feedClock">00:00:00</time></span>
-        </div>
-        <div class="feed-query">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
-          <span class="typed" id="typed">person in light blue near the walkway</span>
-          <span class="caret"></span>
-        </div>
-      </div>
-    </section>
   </main>
 
   <script src="/static/i18n/te.js"></script>
@@ -168,23 +145,6 @@
       }
       btn.disabled = false; btn.classList.remove("busy");
     });
-
-    // the little camera on the right: a ticking clock and a search being typed
-    const clock = $("#feedClock");
-    const tick = () => { clock.textContent = window.I18N.time(new Date(), { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }); };
-    tick(); setInterval(tick, 1000);
-    const lines = ["person in light blue near the walkway", "white van in the parking", "anyone loitering after 10 pm", "person with a backpack"].map((x) => t(x));
-    const typed = $("#typed");
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      let li = 0, ci = lines[0].length, dir = -1, wait = 40;
-      setInterval(() => {
-        if (wait > 0) { wait--; return; }
-        ci += dir;
-        if (ci <= 0) { dir = 1; li = (li + 1) % lines.length; ci = 0; wait = 4; }
-        if (ci >= lines[li].length) { dir = -1; wait = 40; }
-        typed.textContent = lines[li].slice(0, ci);
-      }, 55);
-    }
   })();
   </script>
 </body>

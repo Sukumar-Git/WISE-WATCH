@@ -1,0 +1,22 @@
+# One command:  docker compose up
+# Then open http://127.0.0.1:8000 . Stop with Ctrl+C. Your data stays in the two volumes below.
+services:
+  wisewatch:
+    build: .
+    image: wisewatch
+    ports:
+      - "127.0.0.1:${WISEWATCH_PORT:-8000}:8000"   # only this computer can open it
+    env_file:
+      - path: .env          # your login and keys (see .env.example). Without it the defaults are used.
+        required: false
+    environment:
+      WISEWATCH_HOST: 0.0.0.0
+      WISEWATCH_PORT: "8000"
+    volumes:
+      - data:/app/data      # database, pictures, uploads, session key
+      - models:/app/models  # the CLIP model is downloaded once and kept here
+    restart: unless-stopped
+
+volumes:
+  data:
+  models:

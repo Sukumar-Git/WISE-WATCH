@@ -61,6 +61,7 @@ def zone_of(camera: Camera, fx: float, fy: float) -> str | None:
     return None
 
 
+RECORDING_BATCH = 4    # frames of a recording checked together (small, so live cameras never wait long for the model)
 STALL_SECONDS = 20  # a live camera that sends nothing for this long is reconnected
 
 
@@ -222,6 +223,7 @@ class CameraWorker:
             idx = 0
             wall_start = time.time()
             base = self.start_time if self.start_time is not None else wall_start
+            waiting = []    # recordings only: frames read but not checked yet, as (frame, ts, pos)
             while not self._stop.is_set():
                 if idx % step:
                     if not cap.grab():
@@ -242,9 +244,15 @@ class CameraWorker:
                 ts = time.time() if self.source_tag == "live" else base + pos
                 if total > 0:
                     self.progress = min(1.0, idx / total)
-                self.process(frame, ts, pos)
                 idx += 1
-                if self.realtime:
+                if not self.realtime:
+                    # nobody is waiting for this frame, so check a few at a time (quicker); they are tracked in order
+                    waiting.append((frame, ts, pos))
+                    if len(waiting) == RECORDING_BATCH:
+                        self._process_many(waiting)
+                        waiting = []
+                else:
+                    self.process(frame, ts, pos)
                     # a slow computer skips frames to stay in step with the video, instead of falling behind
                     target = int((time.time() - wall_start) * video_fps)
                     while idx < target and not self._stop.is_set():
@@ -252,6 +260,8 @@ class CameraWorker:
                             break
                         idx += 1
             ended = not self._stop.is_set()
+            if ended:
+                self._process_many(waiting)
         finally:
             cap.release()
         self._flush_tracks(force=True)
@@ -291,17 +301,33 @@ class CameraWorker:
         return False
 
     # ------------------------------------------------------------------
-    def process(self, frame: np.ndarray, ts: float, video_pos: float | None):
+    def _shrink(self, frame: np.ndarray) -> np.ndarray:
+        h, w = frame.shape[:2]
+        if w <= self.max_width:
+            return frame
+        return cv2.resize(frame, (self.max_width, int(h * self.max_width / w)), interpolation=cv2.INTER_AREA)
+
+    def _process_many(self, waiting: list[tuple]):
+        if not waiting:
+            return
+        small = [self._shrink(f) for f, _, _ in waiting]
+        t0 = time.perf_counter()
+        found = self.det.detect_many(small)
+        each_ms = (time.perf_counter() - t0) * 1000 / len(small)
+        for (frame, ts, pos), s, boxes in zip(waiting, small, found):
+            self.process(frame, ts, pos, (s, boxes))
+            self.proc_ms += each_ms
+
+    def process(self, frame: np.ndarray, ts: float, video_pos: float | None, found: tuple | None = None):
+        """One frame: detect, track, record. `found` = (smaller frame, boxes) when it was already checked."""
         t0 = time.perf_counter()
         orig = frame
+        frame, boxes = found or (self._shrink(frame), None)
         h, w = frame.shape[:2]
-        if w > self.max_width:
-            scale = self.max_width / w
-            frame = cv2.resize(frame, (self.max_width, int(h * scale)), interpolation=cv2.INTER_AREA)
-            h, w = frame.shape[:2]
         self.frame_size = (w, h)
 
-        boxes = self.det.detect(frame)
+        if boxes is None:
+            boxes = self.det.detect(frame)
         try:
             rows = self.tracker.update(boxes, frame)
         except Exception:

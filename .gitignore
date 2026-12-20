@@ -20,3 +20,9 @@ data/snapshots/*
 
 # CLIP is 303 MB (over GitHub's 100 MB file limit). The app downloads it by itself on first start.
 models/clip_b32_datacomp.ts
+data/access_log.jsonl
+
+# Tests and the performance script
+.coverage
+htmlcov/
+data/perf/
