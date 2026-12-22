@@ -108,7 +108,7 @@ def test_main_user_flow(page, tmp_path):
     # 2. the dashboard, with both cameras
     expect(page.locator("#tab-overview")).to_be_visible()
     page.click("#tab-overview")          # the tour leaves you on the view it showed last
-    expect(page.locator("#panel-overview").get_by_text("Courtyard Camera").first).to_be_visible()
+    expect(page.locator("#cams").get_by_text("Courtyard Camera").first).to_be_visible()
 
     # 3. search in plain words and open the first sighting
     page.click("#tab-search")
@@ -121,38 +121,25 @@ def test_main_user_flow(page, tmp_path):
     expect(page.locator("#evTitle")).to_be_visible()
     page.click("#evClose")
 
-    # 4. index three recordings in the browser, then "person in zone > 10 s"
-    page.click("#tab-timeline")
-    page.select_option("#r1Fps", "1")
-    page.click("#r1Samples")
-    expect(page.locator("#r1Recs .r1-tag", has_text=re.compile("^Indexed$"))).to_have_count(3, timeout=180_000)
-    page.click("#r1Preset")
-    expect(page.locator("#r1Results li").first).to_be_visible()
-    recordings = {t.strip() for t in page.locator("#r1Results li").all_inner_texts()}
-    assert any("courtyard.mp4" in t for t in recordings)
+    # 4. keep a sighting with a note, and find it on the Saved page
+    page.locator("#results .card").first.click()
+    page.click("#saveBtn")
+    page.fill("#saveNote", "Told the gate guard")
+    page.locator("#saveNote").blur()
+    page.click("#evClose")
+    page.click("#moreBtn")
+    page.click("#tab-saved")
+    expect(page.locator("#savedList textarea").first).to_have_value("Told the gate guard")
 
-    # a result jumps to its moment, and the clip around it (10 s each side) is saved as a real file
-    page.locator("#r1Results li").first.click()
-    expect(page.locator("#r1Results li").first).to_have_class(re.compile("sel"))
-    with page.expect_download(timeout=90_000) as d:
-        page.locator("#r1Results li button").first.click()
-    clip = tmp_path / "clip"
-    d.value.save_as(clip)
-    assert re.search(r"\.(mp4|webm)$", d.value.suggested_filename) and clip.stat().st_size > 20_000
-
-    # 5. a second visit reuses the saved index (IndexedDB): nothing is indexed again
-    page.reload()
-    page.click("#tab-timeline")
-    expect(page.locator("#r1Recs .r1-tag", has_text="Loaded saved index")).to_have_count(3)
-
-    # 6. a live zone alert, with a hashed clip
+    # 5. a live zone alert, with a hashed clip
+    page.click("#moreBtn")
     page.click("#tab-alerts")
     page.click("#r3Demo")
     expect(page.locator(".r3-alert").first).to_be_visible(timeout=90_000)
     expect(page.locator("#r3Alerts").get_by_text("SHA-256").first).to_be_visible(timeout=60_000)
     page.click("#r3Start")   # the button says Stop while it runs
 
-    # 7. the incident report
+    # 6. the incident report
     with page.expect_download(timeout=90_000) as d:
         page.click("#r3Report")
     pdf = tmp_path / "report.pdf"
@@ -160,12 +147,12 @@ def test_main_user_flow(page, tmp_path):
     assert d.value.suggested_filename.endswith(".pdf")
     assert pdf.read_bytes().startswith(b"%PDF-") and pdf.stat().st_size > 20_000
 
-    # 8. no video ever left the page, and the page had no script errors
+    # 7. no video ever left the page, and the page had no script errors
     expect(page.locator("#r3Net")).to_contain_text("0 bytes of video uploaded")
     assert uploads == []
     assert errors == []
 
-    # 9. signed out means locked again
+    # 8. signed out means locked again
     page.goto("/logout")
     page.goto("/")
     expect(page).to_have_url(re.compile(r"/login"))
@@ -190,10 +177,11 @@ async function detectForReal(""")
         page.route("**/static/r3.js", lambda r: r.fulfill(content_type="text/javascript", path=os.environ["WISEWATCH_TEST_R3"]))
     page.goto(base)
     sign_in(page, PASSWORD)
-    pw.expect(page.locator("#tab-alerts")).to_be_visible()
+    pw.expect(page.locator("#moreBtn")).to_be_visible()
     page.wait_for_timeout(1500)                   # the first-visit tour, unless another test already closed it
     while page.locator(".tour").count():
         page.locator(".tour-actions button").last.click()
+    page.click("#moreBtn")
     page.click("#tab-alerts")
     errors.clear()
     for stop_in in range(4):

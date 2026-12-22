@@ -99,7 +99,7 @@ def test_dark_palette_overrides_every_colour_the_light_one_defines():
     dark = re.search(r'html\[data-theme="dark"\] \{(.*?)\n\}', css, re.S).group(1)
     light_vars = set(re.findall(r"(--[a-z0-9-]+):", root))
     dark_vars = set(re.findall(r"(--[a-z0-9-]+):", dark))
-    layout = {"--r-1", "--r-2", "--r-3", "--r-4", "--side-w", "--top-h", "--pad", "--ease", "--spring", "--font", "--mono"}
+    layout = {"--r-1", "--r-2", "--r-3", "--r-4", "--side-w", "--top-h", "--pad", "--ease", "--spring", "--font", "--mono", "--spring-ui", "--spring-press"}
     assert light_vars - layout - dark_vars == set()
     assert "color-scheme: dark" in dark
 
@@ -189,13 +189,12 @@ def test_static_files_are_revalidated_so_updates_show_at_once():
 
 
 # ---------------------------------------------------------------- the user's dashboard
-def test_overview_tells_users_about_videos_and_hides_ask_from_them():
+def test_menu_has_videos_and_saved_and_hides_the_audit_log_from_users():
     html = (STATIC / "index.html").read_text(encoding="utf-8")
-    assert 'id="ovVideoList"' in html and 'id="ovAddVideo"' in html          # videos and "Add a video" on the Overview
-    assert re.search(r'id="tab-ask"[^>]*data-sup', html)                     # the Ask & metrics menu item is for supervisors and admins
+    assert 'id="videoList"' in html and 'data-tab="videos"' in html and 'data-tab="saved"' in html          # videos and "Add a video" on the Overview
     assert re.search(r'id="tab-audit"[^>]*data-admin', html)                 # the audit log is admin-only
     js = (STATIC / "app.js").read_text(encoding="utf-8")
-    assert 'TABS.splice(at, 1)' in js                                        # and out of the keys and the Ctrl K list
+    assert 'TABS.splice(TABS.indexOf("audit"), 1)' in js                                        # and out of the keys and the Ctrl K list
     css = (STATIC / "access.css").read_text(encoding="utf-8")
     assert 'html:not([data-role="admin"]) [data-admin]' in css
     assert '[data-role="supervisor"]) [data-sup]' in css

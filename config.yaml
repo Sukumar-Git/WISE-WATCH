@@ -140,3 +140,7 @@ synonyms:
 demo:
   enabled: true
   starter_watch: bike at the main gate
+
+# The picture-by-description search is not on the dashboard any more. Off saves graphics-card memory and work.
+phase2:
+  clip: false

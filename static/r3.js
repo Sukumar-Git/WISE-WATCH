@@ -237,7 +237,7 @@ function annotate(c, { box, title, wallMs }) {
   }
   if (box) { g.strokeStyle = "#DC2626"; g.lineWidth = Math.max(3, W / 300); g.strokeRect(box.x * W, box.y * H, box.w * W, box.h * H); }
   const fs = Math.max(13, Math.round(W / 55));
-  g.font = `600 ${fs}px Inter, system-ui, sans-serif`;
+  g.font = `600 ${fs}px Hanken Grotesk, system-ui, sans-serif`;
   const label = `${title}  ${stamp(wallMs).slice(0, 19)}`, tw = g.measureText(label).width + 16;
   g.fillStyle = "rgba(17,24,39,.82)"; g.fillRect(0, 0, tw, fs + 12);
   g.fillStyle = "#fff"; g.textBaseline = "top"; g.fillText(label, 8, 6);
@@ -408,7 +408,7 @@ function draw() {
     for (const [x, y] of pts) { octx.fillStyle = "#1556E8"; octx.fillRect(R.x + x * R.w - 3, R.y + y * R.h - 3, 6, 6); }
   }
   if (running) {
-    octx.font = "12px Inter, system-ui, sans-serif"; octx.textBaseline = "bottom";
+    octx.font = "12px Hanken Grotesk, system-ui, sans-serif"; octx.textBaseline = "bottom";
     for (const d of lastDets) {
       const hot = insideNow.has(d.track), c = hot ? "#DC2626" : "#1556E8";
       const x = R.x + d.x * R.w, y = R.y + d.y * R.h, w = d.w * R.w, h = d.h * R.h;

@@ -3,10 +3,10 @@
    2. Text size (Aa menu)       3. High contrast       4. Less movement       5. The Aa menu itself */
 
 /* ---------- 1. Telugu and Hindi ---------- */
-/* Inter has no Telugu or Devanagari letters. These fonts ship with Windows, macOS, Android and most Linux,
+/* The bundled Anek fonts carry Telugu and Hindi. If they cannot load: these ship with Windows, macOS, Android and most Linux,
    so the words show in any language, even a Telugu search typed on the English page. */
 :root {
-  --font: "Inter", "Nirmala UI", "Noto Sans Telugu", "Noto Sans Devanagari", "Telugu MN", "Kohinoor Telugu", "Kohinoor Devanagari",
+  --font: "Hanken Grotesk", "Anek Telugu", "Anek Devanagari", "Nirmala UI", "Noto Sans Telugu", "Noto Sans Devanagari", "Telugu MN", "Kohinoor Telugu", "Kohinoor Devanagari",
           "Mangal", "Gautami", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 html:lang(te) body, html:lang(hi) body { line-height: 1.7; }
@@ -18,8 +18,7 @@ html:lang(te) h3, html:lang(hi) h3 { font-size: 13px; }
 /* Telugu and Hindi words run longer than English ones: let labels wrap instead of being cut off. */
 html:lang(te) .tab, html:lang(hi) .tab,
 html:lang(te) .kpi dt, html:lang(hi) .kpi dt, html:lang(te) .kpi-sub, html:lang(hi) .kpi-sub,
-html:lang(te) .btn, html:lang(hi) .btn, html:lang(te) .pill, html:lang(hi) .pill,
-html:lang(te) .cmd-text, html:lang(hi) .cmd-text, html:lang(te) .seg-btn, html:lang(hi) .seg-btn,
+html:lang(te) .btn, html:lang(hi) .btn, html:lang(te) .seg-btn, html:lang(hi) .seg-btn,
 html:lang(te) .crumb, html:lang(hi) .crumb { white-space: normal; }
 html:lang(te) .kpi dt, html:lang(hi) .kpi dt, html:lang(te) .kpi-sub, html:lang(hi) .kpi-sub { overflow: visible; text-overflow: clip; }
 html:lang(te) .btn, html:lang(hi) .btn { line-height: 1.4; padding-top: 6px; padding-bottom: 6px; }
@@ -43,6 +42,7 @@ html[data-contrast="high"] {
   --red: #FF8A93; --red-soft: rgba(255, 138, 147, .24);
   --blue: #9BCDFF; --blue-soft: rgba(155, 205, 255, .22);
   --accent-ink: #00130E; --warn-ink: #FFD24A; --subtle: #E6EBF1; --bg-2: #0B0B0B; --detect: #7FB0FF;
+  --on-status: #00130E;
   --shadow: none; --shadow-lg: none;
   color-scheme: dark;
 }
@@ -54,6 +54,7 @@ html[data-contrast="high"] .card, html[data-contrast="high"] .cam, html[data-con
 html[data-contrast="high"] .btn, html[data-contrast="high"] .menu-pop, html[data-contrast="high"] .pill { border-width: 2px; }
 html[data-contrast="high"] input::placeholder { color: #D5DCE5; }
 html[data-contrast="high"] .tab[aria-selected="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
+html[data-contrast="high"] .side { border-right: 2px solid #fff; }
 html[data-contrast="high"] .side, html[data-contrast="high"] .topbar { background: #000; backdrop-filter: none; }
 
 /* ---------- 4. Less movement ---------- */
@@ -66,7 +67,7 @@ html[data-motion="reduce"] .det { opacity: 1 !important; }
 /* ---------- 5. The Aa menu ---------- */
 .prefs-btn {
   display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px 0 12px; cursor: pointer;
-  border: 1px solid var(--line-2); border-radius: 19px; background: var(--panel-2); color: var(--ink);
+  border: 1px solid var(--line-2); border-radius: var(--r-2); background: var(--panel); color: var(--ink);
   font-weight: 600; font-size: 13px; white-space: nowrap; transition: border-color .15s, background .15s;
 }
 .prefs-btn:hover { border-color: var(--accent); background: var(--panel-3); }
@@ -106,17 +107,16 @@ html[data-motion="reduce"] .det { opacity: 1 !important; }
   border: 1px solid var(--line-2); border-radius: var(--r-3); background: var(--panel); font-weight: 650; font-size: 16px;
 }
 .staff-status.ok { border-color: rgba(22, 101, 52, .55); }
-.staff-status.ok .ss-icon { background: var(--green); color: var(--accent-ink); }
+.staff-status.ok .ss-icon { background: var(--green); color: var(--on-status); }
 .staff-status.warn { border-color: var(--amber); background: var(--amber-soft); }
 .ss-icon {
   display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%;
   font: 800 16px/1 var(--font); background: var(--accent); color: var(--accent-ink);
 }
-.staff-status.warn .ss-icon { background: var(--amber); color: var(--accent-ink); }   /* a "!" for trouble, a tick for fine: not colour alone */
+.staff-status.warn .ss-icon { background: var(--amber); color: var(--on-status); }   /* a "!" for trouble, a tick for fine: not colour alone */
 .kb-hint { margin-top: 12px; }
 .login-prefs { position: absolute; top: 18px; right: 18px; z-index: 5; }
 
-html[data-theme="dark"] .ss-icon, html[data-theme="dark"] .staff-status.ok .ss-icon, html[data-theme="dark"] .staff-status.warn .ss-icon { color: #0E1218; }
 html[data-theme="dark"] .staff-status.ok { border-color: rgba(74, 222, 128, .55); }
 html[data-contrast="high"] .ss-icon, html[data-contrast="high"] .staff-status.ok .ss-icon, html[data-contrast="high"] .staff-status.warn .ss-icon { color: var(--accent-ink); }
 .pf-seg .th-ic { display: inline-flex; align-items: center; gap: 6px; }
@@ -125,7 +125,7 @@ html[data-contrast="high"] .ss-icon, html[data-contrast="high"] .staff-status.ok
 /* ---------- 7. First-run tour (onboarding.js) ---------- */
 .tour {
   position: fixed; z-index: 70; right: 16px; bottom: 16px; width: min(380px, calc(100vw / var(--z) - 32px));
-  padding: 18px; border: 1px solid var(--line-2); border-left: 4px solid var(--accent); border-radius: var(--r-3);
+  padding: 18px; border: 1px solid var(--line-2); border-radius: var(--r-4);
   background: var(--panel); color: var(--ink); box-shadow: var(--shadow-lg); animation: toastin .35s var(--spring);
 }
 .tour-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
@@ -148,7 +148,7 @@ html:not([data-role="operator"]) [data-user-only] { display: none !important; }
 
 /* ---------- 9. Audit log (admin) ---------- */
 .audit-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
-.audit-filters select, .audit-filters input { min-width: 0; flex: 1 1 140px; max-width: 100%; }
+.audit-filters select, .audit-filters input { min-width: 0; flex: 1 1 140px; max-width: 100%; height: 38px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel); color: var(--ink); font: inherit; font-size: 14px; }
 .audit-wrap { overflow-x: auto; max-width: 100%; }
 .audit-table td, .audit-table th { white-space: nowrap; }
 .audit-table td.audit-detail { white-space: normal; min-width: 160px; }
@@ -160,8 +160,16 @@ html:not([data-role="operator"]) [data-user-only] { display: none !important; }
 @media (max-width: 480px) { .audit-table td, .audit-table th { white-space: normal; } }
 
 /* ---------- 10. A live alert is readable without reading: red edge, warning sign, flashing picture ---------- */
-.r3-alert { border-left: 4px solid var(--red); position: relative; }
-.r3-alert-ico { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--red); color: #fff;
+.r3-alert { border-color: var(--red); position: relative; }
+.r3-alert-ico { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--red); color: var(--on-status);
   font-size: 15px; font-weight: 700; flex: none; }
 
 .kpi-dl { margin: 0; }
+
+/* ---------- 11. Colour palettes in the Aa menu: each button shows its own colour ---------- */
+.pf-palettes .pf-seg label { gap: 6px; padding: 8px 4px; font-size: 13px; }
+.sw { display: block; width: 100%; max-width: 54px; height: 26px; border-radius: 8px; background: linear-gradient(90deg, var(--a) 50%, var(--b) 50%); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent); }
+.sw-forest { --a: #1C5A40; --b: #F4EBD9; }
+.sw-velvet { --a: #2A2131; --b: #F3BF4C; }
+.sw-navy { --a: #16244A; --b: #E7D3AE; }
+.sw-cobalt { --a: #0A4FD0; --b: #F5FF00; }

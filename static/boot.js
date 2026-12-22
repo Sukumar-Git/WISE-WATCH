@@ -21,7 +21,6 @@
   }
   root.lang = lang;
 
-  if (get("ww-side") === "slim") root.classList.add("slim");      // the narrow menu
 
   var size = get("ww-size");
   root.dataset.size = size === "lg" || size === "xl" ? size : "md";
@@ -44,17 +43,29 @@
   root.dataset.contrast = contrast;
   root.dataset.motion = get("ww-motion") === "reduce" ? "reduce" : "auto";
 
+  // colours: one accent each (style.css has the values), with a light and a dark side
+  var PALETTES = { forest: 1, velvet: 1, navy: 1, cobalt: 1 };
+  root.dataset.palette = PALETTES[get("ww-palette")] ? get("ww-palette") : "forest";
+  function repaint() {
+    var meta = document.querySelector('meta[name="theme-color"]');
+    var paper = getComputedStyle(root).getPropertyValue("--p-paper").trim();
+    if (meta && paper) meta.setAttribute("content", paper);
+    try { document.dispatchEvent(new CustomEvent("ww-theme", { detail: { theme: root.dataset.theme, palette: root.dataset.palette } })); } catch (e) { /* old browser */ }
+  }
+  window.WWPalette = {
+    names: Object.keys(PALETTES),
+    get: function () { return root.dataset.palette; },
+    apply: function (p) { if (!PALETTES[p]) return; set("ww-palette", p); root.dataset.palette = p; repaint(); },
+  };
+
   // theme: "light", "dark" or "system" (follow the computer). data-theme always holds the resolved
   // "light" or "dark", so the CSS only ever has two cases; data-theme-pref holds what the person chose.
   var mq = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
   function resolve(pref) { return pref === "dark" || (pref === "system" && mq && mq.matches) ? "dark" : "light"; }
   function applyTheme(pref) {
     root.dataset.themePref = pref;
-    var theme = resolve(pref);
-    root.dataset.theme = theme;
-    var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#0E1218" : "#FCFDFE");
-    try { document.dispatchEvent(new CustomEvent("ww-theme", { detail: { pref: pref, theme: theme } })); } catch (e) { /* old browser */ }
+    root.dataset.theme = resolve(pref);
+    repaint();
   }
   var pref = get("ww-theme");
   if (pref !== "light" && pref !== "dark" && pref !== "system") pref = "system";
