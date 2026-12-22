@@ -28,7 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
-from . import cloud_sync, demo
+from . import cloud_sync, demo, replay
 from .auth import Auth, LoginGate
 from .actions import LABELS as ACTION_LABELS
 from .config import ROOT, Camera, load_settings
@@ -149,6 +149,8 @@ def start_everything(settings=None, start_cameras: bool = True, detector=None):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(message)s", datefmt="%H:%M:%S")
     quiet_logs()
     S.settings = s = settings or load_settings()
+    if replay.on():
+        replay.lighten(s)
     S.auth = Auth(s)
     S.db = Database(s.db_path)
     S.camera_names = {c.id: c.name for c in s.cameras}
@@ -161,7 +163,7 @@ def start_everything(settings=None, start_cameras: bool = True, detector=None):
     # 1. the model, loaded once
     if detector is not None:
         S.detector = detector
-    else:
+    elif not replay.on():
         try:
             from .detector import Detector, pick_device
             device = pick_device(s.get("model", "device", default="auto"))
@@ -192,6 +194,8 @@ def start_everything(settings=None, start_cameras: bool = True, detector=None):
     if S.tagger and S.tagger.ready:
         from .tagger import SKIP
         vocab = {v for v in S.tagger.vocab if v not in SKIP}
+    if replay.on():
+        vocab = replay.words()
     class_names = S.detector.class_names if S.detector else _template_classes()
     S.parser = QueryParser(class_names, zones, [(c.id, c.name) for c in s.cameras], s.get("synonyms", default={}),
                            extra_vocab=vocab)
@@ -223,7 +227,10 @@ def start_everything(settings=None, start_cameras: bool = True, detector=None):
             pass
 
     # 4. cameras
-    if start_cameras and S.detector:
+    if start_cameras and replay.on():
+        for cam in s.cameras:
+            S.workers[cam.id] = replay.ReplayWorker(cam, S.db, emit).start()
+    elif start_cameras and S.detector:
         from .pipeline import CameraWorker
         for cam in s.cameras:
             if cam.id in S.uploads:
@@ -286,6 +293,8 @@ def purge_old():
 
 
 def _template_classes() -> list[str]:
+    if replay.on():        # the words the real model knows, so "dog" finds no dogs instead of being ignored
+        return sorted(S.settings.get("model", "classes", default=[]))
     tpl = demo.load_template() or {}
     names = {e["object"] for c in tpl.get("cameras", {}).values() for e in c["events"]}
     return sorted(names | {"person", "bicycle", "car", "motorcycle", "truck", "bus", "backpack", "handbag"})
@@ -502,8 +511,9 @@ def status(request: Request):
     det = S.detector
     return {
         "title": s.get("app", "title", default="WiseWatch"),
-        "model": {"loaded": det is not None, "error": S.model_error,
-                  "weights": det.weights.name if det else str(s.weights), "label": det.label if det else None,
+        "model": {"loaded": det is not None or replay.on(), "error": S.model_error,
+                  "weights": det.weights.name if det else str(s.weights),
+                  "label": det.label if det else "Demo replay" if replay.on() else None,
                   "setting": str(s.get("model", "weights", default="auto")),
                   "classes": S.parser.classes if S.parser else []},
         "features": {
@@ -1055,6 +1065,8 @@ _uploading: set[str] = set()
 @app.post("/api/videos")
 async def upload_video(request: Request, file: UploadFile = File(...)):
     """Add your own recording. WiseWatch reads it once, as fast as it can, and makes it searchable."""
+    if replay.on():
+        raise HTTPException(400, replay.NO_AI)
     if not S.detector:
         raise HTTPException(400, "The model is not loaded, so videos cannot be read.")
     name = Path(file.filename or "video.mp4").name
@@ -1266,6 +1278,8 @@ def p2_status():
 
 @app.post("/api/p2/clip/start")
 def p2_clip_start():
+    if replay.on():
+        raise HTTPException(400, replay.NO_AI)
     S.clip.start()
     S.embedder.start()
     return _p2_status()
@@ -1324,6 +1338,8 @@ def p2_metrics():
 
 @app.post("/api/p2/accuracy/run")
 def p2_accuracy_run():
+    if replay.on():
+        raise HTTPException(400, replay.NO_AI)
     if S.acc_job.get("running"):
         return {"started": False, "job": S.acc_job}
     files = [f for f in (ROOT / "models" / n for n in ("yolo11n.pt", "yolo26n.pt", "yolo26s.pt", "yolo26m.pt")) if f.exists()]

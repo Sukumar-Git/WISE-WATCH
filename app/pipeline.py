@@ -162,6 +162,7 @@ class CameraWorker:
         self.last_frame_ts: float | None = None
         self.proc_ms: float = 0.0
         self.progress: float | None = None  # 0..1 while a video file is being read through once
+        self.draw_always = False   # app/replay.py saves every picture
         self.viewed_ts = 0.0   # when a dashboard last asked for this camera's picture
         self._stat_minute: float | None = None
         self._stat_people = 0
@@ -462,7 +463,7 @@ class CameraWorker:
         self.processed += 1
         self.last_frame_ts = ts
         self.proc_ms = (time.perf_counter() - t0) * 1000
-        if self.realtime and (self.latest_jpeg is None or time.time() - self.viewed_ts < 10):
+        if self.draw_always or self.realtime and (self.latest_jpeg is None or time.time() - self.viewed_ts < 10):
             self._draw(frame, drawn)  # nobody is looking: skip the drawing and the JPEG
 
     # ------------------------------------------------------------------

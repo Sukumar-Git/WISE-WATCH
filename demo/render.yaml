@@ -1,0 +1,32 @@
+# The light online demo of WiseWatch on Render's free plan. Steps: README, "The light online demo".
+# In Render: New > Blueprint > this repository, and set "Blueprint Path" to demo/render.yaml
+services:
+  - type: web
+    name: wisewatch-demo
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements-demo.txt && python -m compileall -q app
+    startCommand: WISEWATCH_PORT=$PORT python -m app
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: WISEWATCH_DEMO
+        value: "1"
+      - key: WISEWATCH_HOST
+        value: 0.0.0.0
+      - key: WISEWATCH_NO_BROWSER
+        value: "1"
+      - key: FORWARDED_ALLOW_IPS      # only Render's own proxy can reach the app
+        value: "*"
+      - key: TZ
+        value: Asia/Kolkata
+      - key: WISEWATCH_USERNAME
+        value: admin
+      - key: WISEWATCH_PASSWORD       # Render asks for it: your own admin password
+        sync: false
+      - key: WISEWATCH_OPERATOR_USERNAME
+        value: guest
+      - key: WISEWATCH_OPERATOR_PASSWORD   # Render asks for it: the one you give to visitors
+        sync: false

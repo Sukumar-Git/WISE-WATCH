@@ -353,6 +353,21 @@ uptime checks. Without Docker: `WISEWATCH_HOST=0.0.0.0 python -m app` after `pip
 Environment settings (they win over `config.yaml`): `WISEWATCH_HOST`, `WISEWATCH_PORT`, `WISEWATCH_NO_BROWSER=1`,
 `WISEWATCH_NO_CLIP=1` (skip the picture-embedding search on a very small server), `FORWARDED_ALLOW_IPS`.
 
+### The light online demo (free server)
+
+The full app needs about 2 GB of memory, mostly for the AI. The light demo is the same dashboard with the AI taken out: it
+replays pictures and sightings that the real AI saved from the sample videos (`data/replay`). In a test with Render's free
+limits (512 MB, a tenth of a processor) it used about 130 MB with three people watching both cameras.
+
+- **Works:** cameras with boxes, search, timeline, watches and alerts, night report, follow, languages, the three logins.
+- **Does not:** detect anything new, so no real cameras and no reading of uploaded videos on the server.
+- **Is forgotten:** a free server sleeps when nobody visits, and starts fresh with a new sample week.
+
+On Render: New > Blueprint > this repository, set **Blueprint Path** to `demo/render.yaml`, and choose the two passwords it asks
+for (`WISEWATCH_PASSWORD` is yours, `WISEWATCH_OPERATOR_PASSWORD` is for visitors, who sign in as `guest`).
+On your own computer: set `WISEWATCH_DEMO=1` and start WiseWatch. To record it again after changing the sample videos:
+`python -m app.replay` (needs the full install).
+
 Back up the `data` volume (`wisewatch.db`, `snapshots/`, `session.key`). The database is cleaned every night
 (`storage: keep_days`), so it stays small on a real deployment.
 

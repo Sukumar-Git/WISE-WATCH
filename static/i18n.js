@@ -193,12 +193,12 @@
     else location.reload();                    // loads the page again in the new language
   }
 
-  // Example searches shown as buttons. The Telugu and Hindi ones are phrases the server's word list (app/lang.py) understands.
+  // Example searches shown as buttons; each one finds something in the sample history. The Telugu and Hindi ones are phrases the server's word list (app/lang.py) understands.
   var EXAMPLES = {
     search: {
-      en: ["person in red near the walkway", "man with a dog", "person with a backpack", "white car in the parking", "bike at the main gate", "people at the main gate last night", "person in black on the lawn between 1 pm and 3 pm"],
-      te: ["గేటు దగ్గర ఎర్ర సైకిల్", "పార్కింగ్‌లో తెల్ల కారు", "కుక్కతో మనిషి", "పచ్చికలో నల్ల చొక్కా మనిషి", "person with a backpack", "people at the main gate last night"],
-      hi: ["गेट के पास लाल साइकिल", "पार्किंग में सफ़ेद कार", "बैकपैक वाला आदमी", "कुत्ते के साथ आदमी", "person in black on the lawn", "people at the main gate last night"],
+      en: ["person in red near the walkway", "person in a jacket", "white car in the parking", "blue car", "bike at the main gate", "people at the main gate last night", "person in black on the lawn between 1 pm and 3 pm"],
+      te: ["గేటు దగ్గర సైకిల్", "పార్కింగ్‌లో తెల్ల కారు", "నీలం కారు", "పచ్చికలో నల్ల చొక్కా మనిషి", "person in a jacket", "people at the main gate last night"],
+      hi: ["गेट के पास साइकिल", "पार्किंग में सफ़ेद कार", "नीली कार", "person in a jacket", "person in black on the lawn", "people at the main gate last night"],
     },
     watch: {
       en: ["red bike at the main gate", "person at the main gate after 11 pm", "bag left behind", "person running", "car in the parking"],
