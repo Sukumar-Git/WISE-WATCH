@@ -42,7 +42,7 @@ export class Timeline {
 
   draw() {
     pickPalette();
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = (window.devicePixelRatio || 1) * (globalThis.WWZoom?.() ?? 1);
     const W = this.c.clientWidth, H = AXIS_H + Math.max(3, this.recs.length) * LANE_H + 6;
     this.c.style.height = H + "px";
     if (this.c.width !== Math.round(W * dpr) || this.c.height !== Math.round(H * dpr)) {
@@ -120,7 +120,8 @@ export class Timeline {
 
   _hit(ev) {
     const rect = this.c.getBoundingClientRect();
-    const x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+    const k = rect.width ? this.c.offsetWidth / rect.width : 1;       // the page may be zoomed (boot.js)
+    const x = (ev.clientX - rect.left) * k, y = (ev.clientY - rect.top) * k;
     const lane = Math.floor((y - AXIS_H) / LANE_H);
     return { x, lane: lane >= 0 && lane < this.recs.length ? this.recs[lane] : null };
   }
@@ -134,7 +135,7 @@ export class Timeline {
       if (Math.abs(dx) > 3) moved = true;
       if (!moved) return;
       const w = this.c.clientWidth - LABEL_W - PAD, span = drag.view[1] - drag.view[0];
-      const shift = (-dx / w) * span;
+      const shift = (-dx / (globalThis.WWZoom?.() ?? 1) / w) * span;
       this.view = [drag.view[0] + shift, drag.view[1] + shift];
       this.draw();
     });
@@ -152,7 +153,7 @@ export class Timeline {
       if (!this.view) return;
       e.preventDefault();
       const rect = this.c.getBoundingClientRect();
-      const at = this.ms(e.clientX - rect.left);
+      const at = this.ms((e.clientX - rect.left) * (rect.width ? this.c.offsetWidth / rect.width : 1));
       const k = Math.exp(e.deltaY * 0.0015);
       const span = Math.max(2000, (this.view[1] - this.view[0]) * k);
       const f = (at - this.view[0]) / (this.view[1] - this.view[0]);

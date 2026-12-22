@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
 
@@ -55,6 +56,14 @@ class Notifier:
         return SendResult("not_configured", "dashboard",
                           "WhatsApp is not set up yet, so this alert is shown on the dashboard only.")
 
+    def _hide(self, text: str) -> str:
+        """The answer of a service can repeat our own number or key. This text is saved and shown on the dashboard."""
+        for name in ("CALLMEBOT_APIKEY", "CALLMEBOT_PHONE", "TELEGRAM_BOT_TOKEN"):
+            value = self.s.secret(name).replace(" ", "")
+            for form in {value, value.lstrip("+"), quote(value, safe="")} - {""}:
+                text = text.replace(form, "***")
+        return text
+
     def _whatsapp(self, text: str) -> SendResult:
         phone = self.s.secret("CALLMEBOT_PHONE").replace(" ", "")
         params = {"phone": phone, "text": text, "apikey": self.s.secret("CALLMEBOT_APIKEY")}
@@ -65,9 +74,9 @@ class Notifier:
             low = body.lower()
             if r.status_code == 200 and "error" not in low and "invalid" not in low:
                 return SendResult("sent", "whatsapp", "Sent to WhatsApp")
-            return SendResult("failed", "whatsapp", f"CallMeBot said: HTTP {r.status_code} {strip_html(body)}")
+            return SendResult("failed", "whatsapp", f"CallMeBot said: HTTP {r.status_code} {strip_html(self._hide(r.text))}")
         except httpx.HTTPError as exc:
-            return SendResult("failed", "whatsapp", f"Could not reach CallMeBot: {exc}")
+            return SendResult("failed", "whatsapp", self._hide(f"Could not reach CallMeBot: {exc}"))
 
     def _telegram(self, text: str, photo: Path | None) -> SendResult:
         token = self.s.secret("TELEGRAM_BOT_TOKEN")
@@ -84,7 +93,7 @@ class Notifier:
                 return SendResult("sent", "telegram", "Sent to Telegram")
             return SendResult("failed", "telegram", f"Telegram said: HTTP {r.status_code}")
         except (httpx.HTTPError, ValueError) as exc:
-            return SendResult("failed", "telegram", f"Could not reach Telegram: {exc}")
+            return SendResult("failed", "telegram", self._hide(f"Could not reach Telegram: {exc}"))
 
 
 def strip_html(s: str) -> str:

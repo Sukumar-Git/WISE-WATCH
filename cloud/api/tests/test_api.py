@@ -346,3 +346,49 @@ def test_admin_tool(cloud, capsys, monkeypatch):
             main(args)
     main(["list"])
     assert "Acme: 0 sites, 1 people" in capsys.readouterr().out
+
+
+def test_one_address_cannot_try_a_password_on_everybody(cloud, acme):
+    from cloud_api import main
+    main.limiter.hits.clear()
+    codes = [login(cloud, f"x{i}@a.com", "Summer2026!")[1].status_code for i in range(main.SIGN_INS_PER_MINUTE + 5)]
+    assert codes.count(401) == main.SIGN_INS_PER_MINUTE and codes[-1] == 429
+    assert cloud.client().post("/api/invite/check", json={"token": "guess"}).status_code == 429
+    assert cloud.sql("SELECT count(*) AS n FROM attempts")[0]["n"] <= main.SIGN_INS_PER_MINUTE + 1
+    assert acme[0].get("/api/me").status_code == 200       # people who are signed in notice nothing
+    main.limiter.hits.clear()
+
+
+def test_a_made_up_address_does_not_get_around_the_limit(monkeypatch):
+    from starlette.requests import Request
+    from cloud_api.security import address
+    headers = [(b"x-forwarded-for", b"6.6.6.6"), (b"cf-connecting-ip", b"7.7.7.7")]
+    request = Request({"type": "http", "headers": headers, "client": ("1.2.3.4", 1)})
+    monkeypatch.delenv("RENDER", raising=False)
+    assert address(request) == "1.2.3.4"
+    monkeypatch.setenv("RENDER", "true")
+    assert address(request) == "7.7.7.7"
+
+
+def test_a_person_and_a_box_cannot_flood_the_server(cloud, acme, monkeypatch):
+    from cloud_api import main
+    monkeypatch.setattr(main, "REQUESTS_PER_MINUTE", 3)
+    main.limiter.hits.clear()
+    assert [acme[0].get("/api/me").status_code for _ in range(5)] == [200, 200, 200, 429, 429]
+    assert [send(cloud, acme[1]["key"], report()).status_code for _ in range(5)] == [200, 200, 200, 429, 429]
+    main.limiter.hits.clear()
+
+
+def test_numbers_too_big_for_the_database_are_refused(cloud, acme):
+    assert acme[0].get("/api/alerts", params={"before": 10**30}).status_code == 422
+    assert acme[0].post(f"/api/alerts/{10**30}/ack").status_code == 422
+
+
+@pytest.mark.parametrize("given, want", [
+    ("postgresql://u:p@db.example/x", "require"), ("postgresql://u:p@db.example/x?sslmode=disable", "require"),
+    ("postgresql://u:p@db.example/x?sslmode=verify-full", "verify-full"), ("postgresql://u:p@localhost/x", None)])
+def test_the_database_connection_is_encrypted(monkeypatch, given, want):
+    from psycopg.conninfo import conninfo_to_dict
+    from cloud_api.db import database_url
+    monkeypatch.setenv("DATABASE_URL", given)
+    assert conninfo_to_dict(database_url()).get("sslmode") == want

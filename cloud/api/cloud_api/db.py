@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 import psycopg
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
@@ -19,6 +20,11 @@ def database_url() -> str:
     url = os.environ.get("DATABASE_URL", "").strip()
     if not url:
         raise SystemExit("DATABASE_URL is not set. Copy the connection string from Neon.")
+    parts = conninfo_to_dict(url)
+    host = str(parts.get("host") or "")
+    local = host in ("", "localhost", "127.0.0.1", "::1") or host.startswith("/")       # "/...": a socket on this computer
+    if not local and parts.get("sslmode", "prefer") in ("disable", "allow", "prefer"):
+        url = make_conninfo(url, sslmode="require")      # never send customers' data over the internet unencrypted
     return url
 
 

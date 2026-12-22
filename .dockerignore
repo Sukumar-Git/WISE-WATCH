@@ -1,5 +1,8 @@
 .git
 .env
+.env.*
+*.pem
+*.key
 .venv*
 **/__pycache__
 .pytest_cache
@@ -8,6 +11,7 @@ htmlcov
 data/wisewatch.db*
 data/_template_build.db*
 data/session.key
+data/session.revoked
 data/access_log.jsonl
 data/uploads
 data/perf

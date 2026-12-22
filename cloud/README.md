@@ -75,7 +75,7 @@ Push this repository to GitHub first. Do the steps in this order.
 - A person's company comes from their login, never from the request. Every query is limited to it, and
   `test_one_company_can_never_touch_another` tries to break in through every address.
 - Passwords are stored as scrypt hashes. Login cookies, invite links and site keys are stored only as SHA-256 hashes.
-- Five password tries a minute per email. Changing a password signs out every other device.
+- Five password tries a minute per email, 60 sign-ins a minute per address, and 300 requests a minute per person or box. Changing a password signs out every other device.
 - Buttons need a header that other websites cannot send, so they cannot act in a signed-in person's name.
 - Alerts are deleted 90 days after they arrive (`companies.keep_days`).
 

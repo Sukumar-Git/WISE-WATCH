@@ -15,4 +15,5 @@ if [ ! -f .venv/installed-2.txt ]; then
   echo done > .venv/installed-2.txt
 fi
 [ -f .env ] || cp .env.example .env
+chmod 600 .env      # your password and keys: only you may read them
 exec .venv/bin/python -m app

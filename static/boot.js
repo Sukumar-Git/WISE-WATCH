@@ -21,8 +21,22 @@
   }
   root.lang = lang;
 
+  if (get("ww-side") === "slim") root.classList.add("slim");      // the narrow menu
+
   var size = get("ww-size");
   root.dataset.size = size === "lg" || size === "xl" ? size : "md";
+
+  // Fit the window: on a very big screen, or in a browser that is zoomed out, everything would be tiny.
+  // Above 1700 x 800 the whole page grows with the window. access.css multiplies this with the text size.
+  function fit() {
+    var z = Math.min(window.innerWidth / 1700, window.innerHeight / 800);
+    root.style.setProperty("--fit", Math.max(1, Math.min(3, Math.floor(z * 20) / 20)));
+  }
+  fit();
+  window.addEventListener("resize", fit);
+  /* how much bigger one of our pixels is than one of the browser's: canvases need it to stay sharp */
+  window.WWZoom = function () { return parseFloat(getComputedStyle(root).zoom) || 1; };
+
   var contrast = get("ww-contrast");
   if (contrast !== "high" && contrast !== "normal") {
     contrast = window.matchMedia && matchMedia("(prefers-contrast: more)").matches ? "high" : "normal";

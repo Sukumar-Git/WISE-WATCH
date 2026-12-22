@@ -8,7 +8,12 @@ __pycache__/
 # Secrets and per-machine state
 cloud/api/.devdb/
 .env
+.env.*
+!.env.example
+*.pem
+*.key
 data/session.key
+data/session.revoked
 
 # Generated at run time (the app rebuilds all of this)
 data/wisewatch.db*

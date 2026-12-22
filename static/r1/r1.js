@@ -219,7 +219,7 @@ function contentRect() {
 }
 
 function drawOverlay() {
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = (window.devicePixelRatio || 1) * window.WWZoom();
   const cw = overlay.clientWidth, ch = overlay.clientHeight;
   if (overlay.width !== Math.round(cw * dpr)) { overlay.width = Math.round(cw * dpr); overlay.height = Math.round(ch * dpr); }
   octx.setTransform(dpr, 0, 0, dpr, 0, 0); octx.clearRect(0, 0, cw, ch);
@@ -279,7 +279,8 @@ $("#r1ZoneDraw").addEventListener("click", () => (drawing ? finishDrawing(true) 
 overlay.addEventListener("click", e => {
   if (!drawing) return;
   const R = contentRect(), rect = overlay.getBoundingClientRect();
-  const x = (e.clientX - rect.left - R.x) / R.w, y = (e.clientY - rect.top - R.y) / R.h;
+  const k = overlay.offsetWidth / rect.width;      // the page may be zoomed (boot.js)
+  const x = ((e.clientX - rect.left) * k - R.x) / R.w, y = ((e.clientY - rect.top) * k - R.y) / R.h;
   if (x < 0 || y < 0 || x > 1 || y > 1) return;
   drawing.push([+x.toFixed(4), +y.toFixed(4)]); drawOverlay();
 });

@@ -22,6 +22,9 @@ services:
     volumes:
       - data:/app/data      # database, pictures, uploads, session key
       - models:/app/models  # the CLIP model is downloaded once and kept here
+    # the app needs no special powers, so it gets none
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
 volumes:

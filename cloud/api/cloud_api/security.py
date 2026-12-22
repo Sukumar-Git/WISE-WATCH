@@ -4,8 +4,11 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import threading
+import time
+from collections import deque
 
 MAX_BODY = 1_000_000            # bytes: far more than any real request needs
 TRIES_PER_MINUTE = 5
@@ -55,12 +58,42 @@ def allow_try(conn, key: str) -> bool:
     return n <= TRIES_PER_MINUTE
 
 
+class Limiter:
+    """At most so many requests a minute per key. Kept in memory: Render runs one copy of this server."""
+
+    def __init__(self, clock=time.monotonic):
+        self.clock, self.hits, self._lock = clock, {}, threading.Lock()
+
+    def allow(self, key: str, most: int) -> bool:
+        now = self.clock()
+        with self._lock:
+            if len(self.hits) > 10_000:         # bounded: forget who has been quiet, and if all are busy, the oldest
+                self.hits = {k: v for k, v in self.hits.items() if v and now - v[-1] < 60}
+                while len(self.hits) > 9_000:
+                    self.hits.pop(next(iter(self.hits)))
+            q = self.hits.setdefault(key, deque())
+            while q and now - q[0] >= 60:
+                q.popleft()
+            if len(q) >= most:
+                return False
+            q.append(now)
+            return True
+
+
+def address(request) -> str:
+    """Who is calling. X-Forwarded-For can be made up by the caller, so it is never used. On Render every request comes
+    through Cloudflare, which writes CF-Connecting-IP itself. (People using the dashboard share Vercel's addresses.)"""
+    given = request.headers.get("cf-connecting-ip") if os.environ.get("RENDER") else None
+    return given or (request.client.host if request.client else "?")
+
+
 HEADERS = {
     "cache-control": "private, no-store",      # Vercel may cache what it passes on: never allow that
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY",
     "referrer-policy": "no-referrer",
     "strict-transport-security": "max-age=31536000",
+    "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
     "content-security-policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 }
 

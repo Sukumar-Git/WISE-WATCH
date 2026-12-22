@@ -128,7 +128,7 @@ def test_bad_input_is_friendly(client):
 
 def test_status_shows_features(client):
     st = client.get("/api/status").json()
-    assert st["model"]["label"].startswith("YOLO11")
+    assert st["model"]["label"].startswith("YOLO26")
     assert st["features"]["plates"]["on"] is True, st["features"]
     print(st["features"])
     assert st["features"]["wider_list"]["on"] is True

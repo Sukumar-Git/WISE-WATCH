@@ -267,10 +267,10 @@
       const box = media.getBoundingClientRect(), par = $("#evMedia").getBoundingClientRect();
       if (!w || !h || !box.width) return;
       const scale = Math.min(box.width / w, box.height / h);
-      const dw = w * scale, dh = h * scale;
-      s.style.left = `${box.left - par.left + (box.width - dw) / 2}px`;
-      s.style.top = `${box.top - par.top + (box.height - dh) / 2}px`;
-      s.style.width = `${dw}px`; s.style.height = `${dh}px`;
+      const dw = w * scale, dh = h * scale, k = media.offsetWidth / box.width;     // k: the page may be zoomed (boot.js)
+      s.style.left = `${(box.left - par.left + (box.width - dw) / 2) * k}px`;
+      s.style.top = `${(box.top - par.top + (box.height - dh) / 2) * k}px`;
+      s.style.width = `${dw * k}px`; s.style.height = `${dh * k}px`;
     };
     if (media) { media.addEventListener("loadedmetadata", fit); media.addEventListener("load", fit); }
     state.fitTrail = () => { media = $("img, video", $("#evMedia")); fit(); };
@@ -296,9 +296,27 @@
   // ------------------------------------------------------------ tabs
   const TABS = ["overview", "search", "unusual", "watch", "report", "follow", "videos", "timeline", "ask", "alerts", "audit"];
   const TAB_NAMES = { overview: "Overview", search: "Search", unusual: "Unusual", watch: "Live Watch", report: "Night Report", follow: "Follow", videos: "Your videos", timeline: "Timeline", ask: "Ask & metrics", alerts: "Alerts & reports", audit: "Audit log" };
+  const still = () => calm() || document.documentElement.dataset.motion === "reduce";
+  // The blue marker in the menu glides to the chosen view.
+  const mark = el("span", { class: "tab-mark", "aria-hidden": "true" });
+  function moveMark(glide) {
+    const on = document.querySelector('.tab[aria-selected="true"]');
+    if (!on || !on.offsetHeight) return;
+    if (!mark.isConnected) { on.parentElement.append(mark); on.parentElement.classList.add("marked"); }
+    mark.style.transition = glide && !still() ? "" : "none";
+    mark.style.height = `${on.offsetHeight}px`;
+    mark.style.transform = `translateY(${on.offsetTop}px)`;
+  }
+  new ResizeObserver(() => moveMark(false)).observe($(".tabs"));      // the menu narrowed, or lost a row for this role
+  // Did a mouse or finger ask for this? A keyboard shortcut answers at once, with no motion.
+  let byPointer = 0;
+  addEventListener("pointerdown", () => { byPointer = performance.now(); }, true);
+  addEventListener("keydown", () => { byPointer = 0; }, true);
   function showTab(name, push = true) {
     if (!TABS.includes(name)) name = "overview";
     const changed = state.tab !== name;
+    const glide = changed && performance.now() - byPointer < 800;
+    document.body.classList.toggle("glide", glide);
     state.tab = name;
     $("#viewTitle").textContent = t(TAB_NAMES[name]);
     document.body.dataset.view = name;
@@ -311,6 +329,7 @@
       btn.tabIndex = on ? 0 : -1;
       document.getElementById(`panel-${t}`).hidden = !on;
     }
+    moveMark(glide);
     if (push && location.hash !== `#${name}`) history.replaceState(null, "", `#${name}`);
     if (name === "watch") { state.unseenAlerts = 0; updateBadge(); loadWatches(); loadAlerts(); }
     if (name === "report" && !state.reportLoaded) loadReport();
@@ -321,9 +340,12 @@
     if (name !== "alerts" && window.__r3Loaded) import("/static/r3.js").then((m) => m.hide && m.hide());
     if (name === "timeline" || name === "ask" || name === "alerts") {
       // Phase 2 and 3 views are ES modules, loaded the first time they are opened
+      const panel = document.getElementById(`panel-${name}`);
+      panel.inert = true;      // until its code is here: a quick click would otherwise be lost without a word
       import(name === "timeline" ? "/static/r1/r1.js" : name === "ask" ? "/static/r2.js" : "/static/r3.js")
         .then((m) => { if (name === "alerts") window.__r3Loaded = true; m.show && m.show(); })
-        .catch((e) => toast("Could not open this view", e.message, { error: true }));
+        .catch((e) => toast("Could not open this view", e.message, { error: true }))
+        .finally(() => { panel.inert = false; });
     }
   }
   document.querySelectorAll("[data-go]").forEach((a) => {
@@ -540,7 +562,14 @@
     add(t("Speed"), c.ms_per_frame ? t("{n} ms a frame", { n: fmtNum(Math.round(c.ms_per_frame)) }) : "-");
     add(t("Sightings"), fmtNum(c.events));
     if (c.error) add(t("Problem"), c.error);
-    $("#camModal").showModal();
+    // the small picture grows into the big one
+    const from = document.querySelector(`.cam[data-cam="${CSS.escape(c.id)}"] img`), to = $("#camModal img");
+    if (!document.startViewTransition || still() || !from || !to) { $("#camModal").showModal(); return; }
+    from.style.viewTransitionName = "ww-cam";
+    document.startViewTransition(() => {
+      from.style.viewTransitionName = ""; to.style.viewTransitionName = "ww-cam";
+      $("#camModal").showModal();
+    }).finished.finally(() => { to.style.viewTransitionName = ""; });
   }
 
   // ------------------------------------------------------------ live feed (websocket)
@@ -557,8 +586,16 @@
   function addFeed(ev, animate = true) {
     const list = $("#feed");
     const li = feedItem(ev);
-    if (!animate) li.style.animation = "none";
+    li.firstElementChild.style.animation = "none";
     list.prepend(li);
+    // the newest slides in and pushes the others down; when many arrive at once they just appear
+    const now = performance.now();
+    if (animate && !document.hidden && !still() && now - (addFeed.last || 0) > 450) {
+      const how = { duration: 320, easing: "cubic-bezier(.23, 1, .32, 1)" }, down = `translateY(-${li.offsetHeight + 2}px)`;
+      [...list.children].slice(1, 14).forEach((x) => x.animate([{ transform: down }, { transform: "none" }], how));
+      li.animate([{ opacity: 0, transform: "translateX(14px)" }, { opacity: 1, transform: "none" }], how);
+    }
+    addFeed.last = now;
     while (list.children.length > 40) list.lastElementChild.remove();
   }
   async function loadFeed() {

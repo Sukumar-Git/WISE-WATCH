@@ -75,7 +75,7 @@ def index_on_server(video: Path, fps: float) -> dict:
     """Runs the upload pipeline on the video, into a throw-away database."""
     from app.config import Camera, load_settings
     from app.db import Database
-    from app.detector import Detector
+    from app.detector import Detector, pick_device
     from app.pipeline import CameraWorker
     from app.plates import PlateReader
     from app.tagger import Tagger
@@ -85,8 +85,8 @@ def index_on_server(video: Path, fps: float) -> dict:
         s.raw["storage"] = {"database": f"{tmp}/perf.db", "snapshots": f"{tmp}/snapshots"}
         t = time.perf_counter()
         det = Detector(s.weights, confidence=float(s.get("model", "confidence", default=0.35)),
-                       image_size=int(s.get("model", "image_size", default=640)),
-                       device=str(s.get("model", "device", default="cpu")),
+                       image_size=s.get("model", "image_size", default="auto"),
+                       device=pick_device(s.get("model", "device", default="auto")),
                        classes=s.get("model", "classes", default=[]) or None,
                        budget_ms=float(s.get("model", "auto_limit_ms", default=140)))
         plates = PlateReader() if s.get("features", "number_plates", default=True) else None

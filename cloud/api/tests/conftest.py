@@ -27,7 +27,8 @@ def url(tmp_path_factory):
 def cloud(url, monkeypatch):
     """A running API on an empty database."""
     from fastapi.testclient import TestClient
-    from cloud_api.main import app
+    from cloud_api.main import app, limiter
+    limiter.hits.clear()
     with psycopg.connect(url, autocommit=True) as c:
         c.execute("DROP SCHEMA public CASCADE")
         c.execute("CREATE SCHEMA public")

@@ -27,8 +27,10 @@ html:lang(te) .pill, html:lang(hi) .pill { height: auto; min-height: 30px; paddi
 html:lang(te) .tab, html:lang(hi) .tab { line-height: 1.4; }
 
 /* ---------- 2. Text size ---------- */
-html[data-size="lg"] { zoom: 1.15; }
-html[data-size="xl"] { zoom: 1.32; }
+/* --fit comes from boot.js. A screen height is therefore always written calc(100vh / var(--z)). */
+html { --z: calc(var(--fit, 1) * var(--text, 1)); zoom: var(--z); }
+html[data-size="lg"] { --text: 1.15; }
+html[data-size="xl"] { --text: 1.32; }
 
 /* ---------- 3. High contrast ---------- */
 html[data-contrast="high"] {
@@ -69,7 +71,7 @@ html[data-motion="reduce"] .det { opacity: 1 !important; }
 }
 .prefs-btn:hover { border-color: var(--accent); background: var(--panel-3); }
 .prefs-aa { font: 750 14px/1 var(--font); color: var(--accent); }
-.prefs-pop { width: 350px; max-width: calc(100vw - 24px); max-height: calc(100vh - 96px); overflow: auto; }
+.prefs-pop { width: 350px; max-width: calc(100vw / var(--z) - 24px); max-height: calc(100vh / var(--z) - 96px); overflow: auto; }
 .pf-group { border: 0; margin: 0 0 16px; padding: 0; min-width: 0; }
 .pf-group legend { padding: 0; margin-bottom: 8px; font-size: 12.5px; font-weight: 650; color: var(--ink-2); }
 .pf-seg { display: flex; gap: 6px; position: relative; }
@@ -122,7 +124,7 @@ html[data-contrast="high"] .ss-icon, html[data-contrast="high"] .staff-status.ok
 
 /* ---------- 7. First-run tour (onboarding.js) ---------- */
 .tour {
-  position: fixed; z-index: 70; right: 16px; bottom: 16px; width: min(380px, calc(100vw - 32px));
+  position: fixed; z-index: 70; right: 16px; bottom: 16px; width: min(380px, calc(100vw / var(--z) - 32px));
   padding: 18px; border: 1px solid var(--line-2); border-left: 4px solid var(--accent); border-radius: var(--r-3);
   background: var(--panel); color: var(--ink); box-shadow: var(--shadow-lg); animation: toastin .35s var(--spring);
 }

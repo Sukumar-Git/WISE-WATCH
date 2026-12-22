@@ -23,7 +23,7 @@ os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
 import cv2
 import numpy as np
 
-from .actions import LABELS as ACTION_LABELS, ActionChecker
+from .actions import LABELS as ACTION_LABELS, ActionChecker, thing
 from .colour import dominant_colour
 from .config import Camera, Settings
 from .db import Database
@@ -120,7 +120,7 @@ class CameraWorker:
     def __init__(self, camera: Camera, settings: Settings, db: Database, detector: Detector,
                  emit: Callable[[str, dict], None], realtime: bool = True, source_tag: str = "live",
                  start_time: float | None = None, loop: bool | None = None, fps: float | None = None,
-                 max_seconds: float | None = None, snap_prefix: str = "", plates=None, tagger=None):
+                 max_seconds: float | None = None, snap_prefix: str = "", plates=None, tagger=None, colours=None):
         self.cam = camera
         self.s = settings
         self.db = db
@@ -130,7 +130,8 @@ class CameraWorker:
         self.source_tag = source_tag
         self.start_time = start_time
         self.loop = camera.loop if loop is None else loop
-        self.fps = float(fps or settings.get("processing", "fps", default=4))
+        want = fps or settings.get("processing", "fps", default=4)
+        self.fps = 4.0 if str(want).lower() == "auto" else float(want)      # "auto" is worked out in main.py
         self.max_seconds = max_seconds
         self.snapshot_width = int(settings.get("processing", "snapshot_width", default=640))
         self.max_width = int(settings.get("processing", "max_frame_width", default=960))
@@ -145,6 +146,7 @@ class CameraWorker:
         self.actions = ActionChecker(settings)
         self.plates = plates if plates is not None and getattr(plates, "ready", False) else None
         self.tagger = tagger if tagger is not None and getattr(tagger, "ready", False) else None
+        self.colours = colours        # judges vehicle colours (app/vehicle_colour.py)
         self.crowd_people = int(settings.get("night_report", "crowd_size", default=8))
         self._last_crowd = 0.0
         self.trails = bool(settings.get("processing", "draw_trails", default=True))
@@ -339,6 +341,7 @@ class CameraWorker:
         drawn = []
         oscale = orig.shape[1] / w
         people_boxes = [tuple(float(v) for v in r[:4]) for r in rows if self.det.names.get(int(r[6])) == "person"]
+        bikes = [tuple(float(v) for v in r[:4]) for r in rows if self.det.names.get(int(r[6])) in ("bicycle", "motorcycle")]
         frame_tids = {int(r[4]) for r in rows}
         for r in rows:
             x1, y1, x2, y2, tid, score, cls = (float(v) for v in r[:7])
@@ -355,7 +358,7 @@ class CameraWorker:
             zone = zone_of(self.cam, fx, fy)
             st = self.tracks.get(tid)
             # the colour is decided by the first few looks only, so do not work it out again after that
-            colour = dominant_colour(frame, (x1, y1, x2, y2), obj) if st is None or st["hits"] < 6 else None
+            colour = dominant_colour(frame, (x1, y1, x2, y2), obj) if st is None or (st["hits"] < 6 and not st.get("judged")) else None
             if st is None:
                 st = self._catch_up(obj, (x1, y1, x2, y2), ts, frame_tids)
             if st is None:
@@ -391,6 +394,8 @@ class CameraWorker:
                     for eid in st["event_ids"]:
                         self.emit("colour_changed", {"event_id": eid, "colour": voted})
                 st["colour"] = voted
+            if self.colours is not None and self.colours.wants(st, (x2 - x1) * (y2 - y1)):
+                self.colours.look(st, frame, (x1, y1, x2, y2), wait=not self.realtime)
             st["last_ts"] = ts
             st["last"] = (cx, cy)
             lb = st.get("last_box")
@@ -409,7 +414,7 @@ class CameraWorker:
                     st["path"] = st["path"][::2]
             if obj in VEHICLES and self.plates:
                 self._try_plate(orig, (x1, y1, x2, y2), oscale, st, ts)
-            action = self.actions.update(st, (x1, y1, x2, y2), ts, (w, h), people_boxes)
+            action = self.actions.update(st, (x1, y1, x2, y2), ts, (w, h), people_boxes, bikes)
 
             make_event = False
             if not st["event_ids"]:
@@ -576,7 +581,7 @@ class CameraWorker:
         x1, y1, x2, y2 = [int(v) for v in box]
         col = SEVERITY.get(action, GREEN)
         cv2.rectangle(img, (x1, y1), (x2, y2), col, 2)
-        label = ACTION_LABELS.get(action, action).upper() if action else f"{colour or ''} {obj}".strip()
+        label = ACTION_LABELS.get(action, action).upper() if action else thing({"colour": colour, "object": obj})
         (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
         cv2.rectangle(img, (x1, max(0, y1 - th - 8)), (x1 + tw + 8, y1), col, -1)
         cv2.putText(img, label, (x1 + 4, max(th, y1 - 5)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, INK, 1, cv2.LINE_AA)
@@ -623,8 +628,9 @@ class CameraWorker:
         for z in self.cam.zones:
             pts = np.array([[int(x * w), int(y * h)] for x, y in z.polygon], dtype=np.int32)
             cv2.polylines(img, [pts], True, (150, 150, 150), 1, cv2.LINE_AA)
-            tx, ty = pts[:, 0].min() + 6, pts[:, 1].min() + 16
-            cv2.putText(img, z.name.upper(), (int(tx), int(ty)), cv2.FONT_HERSHEY_SIMPLEX, 0.42, WHITE, 1, cv2.LINE_AA)
+            tx, ty = max(pts[:, 0].min() + 6, 0.13 * w), max(pts[:, 1].min() + 16, 0.17 * h)
+            for ink, thick in ((INK, 3), (WHITE, 1)):       # white with a dark edge: readable on grass and on sky
+                cv2.putText(img, z.name.upper(), (int(tx), int(ty)), cv2.FONT_HERSHEY_SIMPLEX, 0.45, ink, thick, cv2.LINE_AA)
         for x1, y1, x2, y2, tid, obj, st, zone in drawn:
             p1, p2 = (int(x1), int(y1)), (int(x2), int(y2))
             act = st.get("action")
@@ -633,7 +639,7 @@ class CameraWorker:
                 pts = np.array([[int(px * w), int(py * h)] for px, py in st["path"][-40:]], dtype=np.int32)
                 cv2.polylines(img, [pts], False, col, 1, cv2.LINE_AA)
             cv2.rectangle(img, p1, p2, col, 2, cv2.LINE_AA)
-            label = f"#{tid} {st.get('colour') or ''} {obj}".replace("  ", " ")
+            label = f"#{tid} {thing(st)}"
             if act:
                 label = f"#{tid} {ACTION_LABELS.get(act, act).upper()}"
             elif st.get("plate"):

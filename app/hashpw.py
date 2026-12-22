@@ -3,7 +3,7 @@
     python -m app.hashpw                 (asks for the password, nothing is shown while you type)
     python -m app.hashpw my-password     (less safe: the password stays in your shell history)
 
-Put the line it prints into .env, for example   WISEWATCH_PASSWORD_HASH=pbkdf2_sha256:150000:...
+Put the line it prints into .env, for example   WISEWATCH_PASSWORD_HASH=pbkdf2_sha256:600000:...
 and delete the WISEWATCH_PASSWORD line. Roles: WISEWATCH_SUPERVISOR_PASSWORD_HASH, WISEWATCH_OPERATOR_PASSWORD_HASH.
 """
 from __future__ import annotations

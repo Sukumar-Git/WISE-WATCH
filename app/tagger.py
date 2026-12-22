@@ -85,10 +85,12 @@ class Tagger:
             if not MODEL.exists():
                 raise FileNotFoundError(f"missing {MODEL.name} in models")
             from ultralytics import YOLO
+            from .detector import pick_device
+            self.device = pick_device()
             self.model = YOLO(str(MODEL))
             self.names = {int(k): norm(v) for k, v in self.model.names.items()}
             self.vocab = set(self.names.values())
-            self.model.predict(np.zeros((320, 320, 3), np.uint8), imgsz=320, verbose=False)
+            self.model.predict(np.zeros((320, 320, 3), np.uint8), imgsz=320, device=self.device, verbose=False)
             self.ready = True
             threading.Thread(target=self._worker, name="tagger", daemon=True).start()
         except Exception as exc:
@@ -102,7 +104,7 @@ class Tagger:
 
     def _detect(self, img: np.ndarray, imgsz: int) -> list[tuple[str, float, tuple]]:
         with self._lock:
-            r = self.model.predict(img, imgsz=imgsz, conf=min(self.conf, 0.3), verbose=False)[0]
+            r = self.model.predict(img, imgsz=imgsz, conf=min(self.conf, 0.3), device=self.device, verbose=False)[0]
         out = []
         for c, s, b in zip(r.boxes.cls.tolist(), r.boxes.conf.tolist(), r.boxes.xyxy.tolist()):
             out.append((self.names.get(int(c), str(c)), float(s), tuple(int(v) for v in b)))

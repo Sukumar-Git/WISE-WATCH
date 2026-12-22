@@ -26,11 +26,13 @@ from psycopg_pool import PoolTimeout
 from pydantic import AfterValidator, AwareDatetime, BaseModel, BeforeValidator, Field, StringConstraints
 
 from .db import database_url, make_pool, migrate
-from .security import Shield, allow_try, check_password, hash_password, new_token, token_hash
+from .security import Limiter, Shield, address, allow_try, check_password, hash_password, new_token, token_hash
 
 log = logging.getLogger("wisewatch.cloud")
 COOKIE = "ww_cloud"
 INVITE_DAYS = 7
+SIGN_INS_PER_MINUTE = 60      # from one address, all emails together (5 for each email, see allow_try)
+REQUESTS_PER_MINUTE = 300     # for each person and for each box: the dashboard needs about 10, a box 1
 
 pool = None      # opened in lifespan()
 
@@ -49,6 +51,18 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="WiseWatch Cloud", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(Shield)
+limiter = Limiter()
+
+
+def slow_down(key: str, most: int):
+    if not limiter.allow(key, most):
+        raise HTTPException(429, "Too many requests. Wait a minute and try again.", {"Retry-After": "60"})
+
+
+def at_the_door(request: Request):
+    """For the addresses that work without a login: nobody tries one password on a thousand emails, or fills the
+    table of tries with made-up ones."""
+    slow_down("door:" + address(request), SIGN_INS_PER_MINUTE)
 
 
 # --- errors: short sentences, and never an echo of what was typed (it may be a password) ----------------------
@@ -87,6 +101,7 @@ def person(request: Request, conn: Db) -> dict:
         (token_hash(request.cookies.get(COOKIE, "")),)).fetchone()
     if not row:
         raise HTTPException(401, "Please sign in.")
+    slow_down(f"person:{row['id']}", REQUESTS_PER_MINUTE)
     return row
 
 
@@ -133,6 +148,7 @@ Email = Annotated[str, BeforeValidator(_clean),
 NewPassword = Annotated[str, StringConstraints(min_length=10, max_length=200)]
 AnyPassword = Annotated[str, StringConstraints(max_length=200)]
 Token = Annotated[str, StringConstraints(max_length=200)]
+RowId = Annotated[int, Field(ge=0, le=2**63 - 1)]      # what a bigint column can hold
 Role = Literal["owner", "manager", "viewer"]
 Kind = Literal["watch", "running", "fall", "left_behind", "loitering", "crowd"]
 
@@ -216,7 +232,7 @@ def healthz():
     return {"ok": True}
 
 
-@app.post("/api/login")
+@app.post("/api/login", dependencies=[Depends(at_the_door)])
 def login(body: LoginIn, response: Response):
     with pool.connection() as conn:          # saved on its own: a failed try must still be counted
         allowed = allow_try(conn, "login:" + body.email)
@@ -287,13 +303,13 @@ def find_invite(conn, token: str, lock: bool = False) -> dict:
     return row
 
 
-@app.post("/api/invite/check")
+@app.post("/api/invite/check", dependencies=[Depends(at_the_door)])
 def check_invite(body: TokenIn, conn: Db):
     row = find_invite(conn, body.token)
     return {k: row[k] for k in ("email", "name", "company")}
 
 
-@app.post("/api/invite/accept")
+@app.post("/api/invite/accept", dependencies=[Depends(at_the_door)])
 def accept_invite(body: AcceptIn, response: Response):
     with pool.connection() as conn:
         find_invite(conn, body.token)        # do not spend time hashing for a wrong link
@@ -338,7 +354,7 @@ def overview(me: Person, conn: Db):
 
 @app.get("/api/alerts")
 def alerts(me: Person, conn: Db, site: UUID | None = None, kind: Kind | None = None, open_only: bool = False,
-           before: int | None = None):
+           before: RowId | None = None):
     """Newest first, 50 at a time. `before` is the id of the last alert you already have."""
     where, values = ["a.company_id = %s"], [me["company_id"]]
     if site:
@@ -359,7 +375,7 @@ def alerts(me: Person, conn: Db, site: UUID | None = None, kind: Kind | None = N
 
 
 @app.post("/api/alerts/{alert_id}/ack")
-def acknowledge(alert_id: int, me: Manager, conn: Db):
+def acknowledge(alert_id: RowId, me: Manager, conn: Db):
     """'I have seen this.' The first person to press it is the one who is remembered."""
     conn.execute("""UPDATE alerts SET acknowledged_at = now(), acknowledged_by = %s
                     WHERE id = %s AND company_id = %s AND acknowledged_at IS NULL""",
@@ -500,6 +516,7 @@ def box(request: Request, conn: Db) -> dict:
         raise HTTPException(401, "This site key is not known.")
     if not site["active"]:
         raise HTTPException(403, "This company's account is paused.")
+    slow_down(f"box:{site['id']}", REQUESTS_PER_MINUTE)
     return site
 
 
