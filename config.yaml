@@ -74,6 +74,9 @@ storage:
   snapshots: data/snapshots
   keep_days: 30            # live sightings and their pictures older than this are cleaned up every night
                            # (0 = keep everything). Sample history and uploaded videos are never deleted.
+  max_pictures_gb: 20      # when the pictures of live sightings take more than this, the oldest are deleted, even
+                           # before keep_days is over. 4 busy cameras can fill about 10 GB a day. 0 = no limit
+  keep_free_gb: 5          # when the disk has less than this left, the oldest go too, but never the last 24 hours
 
 # Cameras. "source" can be a video file, a webcam number (0), or an rtsp:// link.
 # Zones are shapes drawn on the picture. Points are fractions: 0,0 is top-left, 1,1 is bottom-right.

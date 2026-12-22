@@ -387,8 +387,8 @@
       const s = await api("/api/status");
       state.status = s;
       for (const c of s.cameras) state.cams[c.id] = c;
+      $("#banner").hidden = true;      // first, so a warning from renderStatus stays
       renderStatus(s);
-      $("#banner").hidden = true;
     } catch (e) {
       showBanner(e.message);
     }
@@ -410,6 +410,8 @@
     $(".pill-text", pl).textContent = plOn ? "Plates on" : "Plates off";
     pl.title = plOn ? "Number plates are read when they are big and sharp enough" : ((f.plates && f.plates.error) || "Plate reading is off");
     if (!s.model.loaded && s.model.error) showBanner(s.model.error);
+    else if (s.disk && s.disk.low) showBanner(t("The disk is almost full, so new sightings are saved without pictures. Free some space on the WiseWatch computer."));
+    else if (s.model.card_failed) showBanner(t("The graphics card stopped working, so WiseWatch now uses the slower processor. Restart WiseWatch to use the card again."));
 
     const pp = $("#pillPhone");
     const wa = s.alerts && (s.alerts.whatsapp || s.alerts.telegram);

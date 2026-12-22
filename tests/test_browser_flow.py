@@ -193,3 +193,26 @@ async function detectForReal(""")
         page.wait_for_timeout(700)
         pw.expect(page.locator("#r3Start")).to_have_text("Start")
     assert errors == []
+
+
+def test_the_dashboard_warns_about_a_full_disk_and_a_failed_card(page):
+    """The warning must stay: the banner used to be hidden again right after it was filled."""
+    page.goto("/")
+    if "/login" in page.url:        # this test on its own: nobody has signed in yet
+        sign_in(page, PASSWORD)
+        page.wait_for_url(lambda u: "/login" not in u)
+    trouble = {"low": False, "card": True}
+
+    def answer(route):
+        data = route.fetch().json()
+        data["disk"]["low"], data["model"]["card_failed"] = trouble["low"], trouble["card"]
+        route.fulfill(json=data)
+    page.route("**/api/status", answer)
+    page.goto("/")
+    page.wait_for_selector("#banner:not([hidden])")
+    assert "graphics card stopped working" in page.inner_text("#banner")
+    trouble.update(low=True)
+    page.reload()
+    page.wait_for_selector("#banner:not([hidden])")
+    assert "disk is almost full" in page.inner_text("#banner")
+    page.unroute("**/api/status")

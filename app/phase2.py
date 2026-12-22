@@ -24,6 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import gpu
 from .config import ROOT
 from .search import level
 
@@ -97,21 +98,24 @@ class Clip:
                 self._download()
             self.state = "loading"
             import torch
-            loader = getattr(torch.jit, "_serialization").load
             from .detector import pick_device
             dev = pick_device()
-            dev = f"cuda:{dev}" if dev.isdigit() else dev
-            m = loader(str(self.path), map_location=dev).float().eval()
-            self.device = dev
+            try:
+                m, self.device = self._load(f"cuda:{dev}" if dev.isdigit() else dev)
+            except Exception as exc:
+                if dev == "cpu" or not gpu.is_gpu_error(exc):
+                    raise
+                log.warning("CLIP could not be loaded on the graphics card (%s): it uses the processor", str(exc)[:200])
+                m, self.device = self._load("cpu")
             self.model = m
             try:  # throw-away runs, so the first real question is not the slow one. TorchScript optimises itself during
                 # the first runs of each input shape, and a question is always 3 sentences (see Embedder.ask)
                 from .cliptok import tokenize
                 with self._lock, torch.inference_mode():
-                    words = torch.from_numpy(tokenize(["warm up", "a CCTV photo of warm up", "a security camera picture of warm up"])).to(dev)
+                    words = torch.from_numpy(tokenize(["warm up", "a CCTV photo of warm up", "a security camera picture of warm up"]))
                     for _ in range(3):
-                        m(words)
-                    m.encode_image(torch.zeros(1, 3, 224, 224, device=dev))
+                        gpu.run(self, lambda: self.model(words.to(self.device)).cpu())
+                    gpu.run(self, lambda: self.model.encode_image(torch.zeros(1, 3, 224, 224, device=self.device)).cpu())
             except Exception:
                 log.debug("CLIP warm-up skipped", exc_info=True)
             self.state = "ready"
@@ -119,6 +123,15 @@ class Clip:
         except Exception as exc:  # shown in the dashboard
             self.state, self.error = "error", str(exc)
             log.exception("CLIP could not be loaded")
+
+    def _load(self, device: str):
+        import torch
+        loader = getattr(torch.jit, "_serialization").load
+        return loader(str(self.path), map_location=device).float().eval(), device
+
+    def to_cpu(self):
+        """The graphics card failed (see gpu.py)."""
+        self.model, self.device = self._load("cpu")
 
     def _download(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -148,7 +161,8 @@ class Clip:
         import torch
         from .cliptok import tokenize
         with self._lock, torch.inference_mode():
-            v = self.model(torch.from_numpy(tokenize(texts)).to(self.device)).float().cpu().numpy()
+            words = torch.from_numpy(tokenize(texts))
+            v = gpu.run(self, lambda: self.model(words.to(self.device)).float().cpu().numpy())
         return _norm(v)
 
     def encode_images(self, images) -> np.ndarray:
@@ -157,7 +171,7 @@ class Clip:
         arr = np.stack([np.asarray(im.convert("RGB").resize((224, 224), 2), dtype=np.float32) / 255.0 for im in images])
         x = torch.from_numpy(arr).permute(0, 3, 1, 2).contiguous()
         with self._lock, torch.inference_mode():
-            v = self.model.encode_image(x.to(self.device)).float().cpu().numpy()
+            v = gpu.run(self, lambda: self.model.encode_image(x.to(self.device)).float().cpu().numpy())
         return _norm(v)
 
 

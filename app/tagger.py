@@ -20,6 +20,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from . import gpu
+
 log = logging.getLogger("wisewatch.tagger")
 
 MODEL = Path(__file__).resolve().parent.parent / "models" / "yoloe-11s-seg-pf.pt"
@@ -90,7 +92,7 @@ class Tagger:
             self.model = YOLO(str(MODEL))
             self.names = {int(k): norm(v) for k, v in self.model.names.items()}
             self.vocab = set(self.names.values())
-            self.model.predict(np.zeros((320, 320, 3), np.uint8), imgsz=320, device=self.device, verbose=False)
+            self._detect(np.zeros((320, 320, 3), np.uint8), 320)
             self.ready = True
             threading.Thread(target=self._worker, name="tagger", daemon=True).start()
         except Exception as exc:
@@ -98,15 +100,21 @@ class Tagger:
             log.warning("Wider object list is off: %s", exc)
 
     # ------------------------------------------------------------------
+    def to_cpu(self):
+        """The graphics card failed (see gpu.py)."""
+        from ultralytics import YOLO
+        self.model, self.device = YOLO(str(MODEL)), "cpu"
+
     def knows(self, word: str) -> bool:
         w = norm(word)
         return w in self.vocab and w not in SKIP
 
     def _detect(self, img: np.ndarray, imgsz: int) -> list[tuple[str, float, tuple]]:
         with self._lock:
-            r = self.model.predict(img, imgsz=imgsz, conf=min(self.conf, 0.3), device=self.device, verbose=False)[0]
+            boxes = gpu.run(self, lambda: self.model.predict(img, imgsz=imgsz, conf=min(self.conf, 0.3), device=self.device,
+                                                             verbose=False)[0].boxes.cpu())
         out = []
-        for c, s, b in zip(r.boxes.cls.tolist(), r.boxes.conf.tolist(), r.boxes.xyxy.tolist()):
+        for c, s, b in zip(boxes.cls.tolist(), boxes.conf.tolist(), boxes.xyxy.tolist()):
             out.append((self.names.get(int(c), str(c)), float(s), tuple(int(v) for v in b)))
         return out
 

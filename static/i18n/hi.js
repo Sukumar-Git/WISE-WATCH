@@ -716,6 +716,8 @@
     "Frames": "फ़्रेम",
     "Notes": "टिप्पणियाँ",
     "yolo11n by class": "वर्ग के अनुसार yolo11n",
+    "The graphics card stopped working, so WiseWatch now uses the slower processor. Restart WiseWatch to use the card again.": "ग्राफ़िक्स कार्ड ने काम करना बंद कर दिया है, इसलिए वाइज़वॉच अब धीमे प्रोसेसर का उपयोग कर रहा है। कार्ड का फिर से उपयोग करने के लिए वाइज़वॉच को दोबारा शुरू करें।",
+    "The disk is almost full, so new sightings are saved without pictures. Free some space on the WiseWatch computer.": "डिस्क लगभग भर गई है, इसलिए नई चीज़ें बिना तस्वीरों के सहेजी जा रही हैं। वाइज़वॉच वाले कंप्यूटर पर कुछ जगह खाली करें।",
   });
 
   // ===== wall mode, colours =====

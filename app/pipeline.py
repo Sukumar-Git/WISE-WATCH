@@ -23,6 +23,7 @@ os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
 import cv2
 import numpy as np
 
+from . import disk
 from .actions import LABELS as ACTION_LABELS, ActionChecker, thing
 from .colour import dominant_colour
 from .config import Camera, Settings
@@ -149,6 +150,7 @@ class CameraWorker:
         self.colours = colours        # judges vehicle colours (app/vehicle_colour.py)
         self.crowd_people = int(settings.get("night_report", "crowd_size", default=8))
         self._last_crowd = 0.0
+        self._room, self._room_ts = True, 0.0      # is there space for pictures, and when that was checked
         self.trails = bool(settings.get("processing", "draw_trails", default=True))
 
         self.thread: threading.Thread | None = None
@@ -506,10 +508,11 @@ class CameraWorker:
         return best
 
     def _make_event(self, frame, st, box, ts, video_pos, conf, zone, geom, action: str | None = None) -> int:
-        name = f"{st['uid']}_{len(st['event_ids'])}.jpg"
-        snap_path = self.snap_dir / name
-        self._save_snapshot(frame, box, st["object"], st["colour"], snap_path, action=action)
-        rel = f"{self.snap_rel}/{name}"
+        rel = None
+        if self._room_for_pictures():
+            name = f"{st['uid']}_{len(st['event_ids'])}.jpg"
+            self._save_snapshot(frame, box, st["object"], st["colour"], self.snap_dir / name, action=action)
+            rel = f"{self.snap_rel}/{name}"
         ev = {
             "camera": self.cam.id, "track_uid": st["uid"], "object": st["object"], "colour": st["colour"],
             "zone": zone, "ts": ts, "conf": round(conf, 3), "snapshot": rel, "video_pos": video_pos,
@@ -531,7 +534,7 @@ class CameraWorker:
             self.tagger.submit(ev["id"], crop, st["object"])
         if not st["snapshot"]:
             st["snapshot"] = rel
-            st["first_event"] = ev["id"]
+            st.setdefault("first_event", ev["id"])
         self._flush_track(st)
         self.events_made += 1
         ev["camera_name"] = self.cam.name
@@ -576,6 +579,15 @@ class CameraWorker:
                 self.db.set_track_plate(st["uid"], got["plate"], got["conf"])
                 self.emit("plate", {"track_uid": st["uid"], "plate": got["plate"], "conf": got["conf"],
                                     "event_ids": list(st["event_ids"]), "camera": self.cam.id})
+
+    def _room_for_pictures(self) -> bool:
+        """False while the disk is almost full: the sighting is saved without its picture (see disk.py)."""
+        if time.time() - self._room_ts > 15:
+            room = disk.has_room(self.snap_dir)
+            if self._room and not room:
+                log.error("The disk is almost full: camera %s saves sightings without pictures", self.cam.id)
+            self._room, self._room_ts = room, time.time()
+        return self._room
 
     def _save_snapshot(self, frame, box, obj, colour, path: Path, action: str | None = None):
         img = frame.copy()
