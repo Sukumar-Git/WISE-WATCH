@@ -292,6 +292,8 @@ Open `config.yaml` with Notepad. Each line has a short note. The most useful one
 | `cameras:` | Point `source` at your own video file, a webcam (`0`) or an `rtsp://` camera link. |
 | `demo: enabled: true` | Set to `false` for real use, so the demo history is not shown. |
 | `storage: keep_days: 30` | Live sightings and pictures older than this are deleted each night. `0` keeps everything. |
+| `storage: max_pictures_gb: 20` | When the pictures of live sightings take more than this, the oldest are deleted with their sightings, even before `keep_days`. Saved moments stay and do not count. `0` = no limit. |
+| `storage: keep_free_gb: 5` | With less than this left on the disk, the oldest go too, but never the last 24 hours. |
 | `app: host` | Use `0.0.0.0` to open the dashboard from a phone on the same Wi-Fi. |
 
 Restart WiseWatch after a change.
@@ -324,7 +326,9 @@ All cameras share one detection model, so the computer's speed is split between 
 
 If a computer cannot keep up, WiseWatch checks fewer pictures per second instead of showing an old picture:
 the dashboard stays live. A camera that sends nothing for 20 seconds is reconnected by itself.
-Sightings and pictures older than `storage: keep_days` (30 by default) are cleaned up every night, so the disk does not fill up.
+Sightings and pictures older than `storage: keep_days` (30 by default) are cleaned up every night. Every 10 minutes WiseWatch also
+keeps the pictures under `storage: max_pictures_gb`. With less than 1 GB left on the disk, sightings are saved without pictures.
+If the graphics card fails, WiseWatch carries on with the processor and says so on the dashboard. Restart it to use the card again.
 
 ---
 

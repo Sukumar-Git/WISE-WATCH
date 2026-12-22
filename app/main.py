@@ -28,7 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
-from . import cloud_sync, demo
+from . import cloud_sync, demo, disk, gpu
 from .auth import Auth, LoginGate
 from .actions import LABELS as ACTION_LABELS
 from .config import ROOT, Camera, load_settings
@@ -108,6 +108,7 @@ class State:
         self.embedder = None
         self.colours = None    # judges vehicle colours with CLIP's help
         self.acc_job: dict = {}
+        self.disk: dict = {}   # the last look at the disk (trim_disk)
         self.cloud = None      # reports alerts to WiseWatch Cloud, only if .env says so (app/cloud_sync.py)
 
 
@@ -230,7 +231,7 @@ def start_everything(settings=None, start_cameras: bool = True, detector=None):
                 continue  # an uploaded video was read once when it was added; it is not a live camera
             S.workers[cam.id] = CameraWorker(cam, s, S.db, S.detector, emit, realtime=True,
                                              plates=S.plates, tagger=S.tagger, colours=S.colours).start()
-        threading.Thread(target=purge_old, name="purge", daemon=True).start()
+        threading.Thread(target=lambda: (purge_old(), trim_disk()), name="purge", daemon=True).start()
 
     # 5. the nightly report
     try:
@@ -239,6 +240,8 @@ def start_everything(settings=None, start_cameras: bool = True, detector=None):
         S.scheduler = BackgroundScheduler(daemon=True)
         S.scheduler.add_job(nightly_job, "cron", hour=hh, minute=mm, id="night_report", replace_existing=True)
         S.scheduler.add_job(purge_old, "cron", hour=3, minute=30, id="purge_old", replace_existing=True)
+        if start_cameras:       # not for tests: they borrow the real pictures folder with an empty database
+            S.scheduler.add_job(trim_disk, "interval", minutes=10, id="trim_disk", replace_existing=True)
         S.scheduler.start()
     except Exception as exc:
         log.warning("Night Report schedule not started: %s", exc)
@@ -268,21 +271,24 @@ def purge_old():
         if days <= 0 or S.db is None:
             return
         files = S.db.purge_before(time.time() - days * 86400, "live")
-        root = S.settings.snapshot_dir.resolve()
-        removed = 0
-        for rel in files:
-            p = (root / rel).resolve()
-            if root in p.parents and not rel.startswith("sample/"):
-                try:
-                    p.unlink()
-                    removed += 1
-                except FileNotFoundError:
-                    pass
+        removed = disk.remove(S.settings.snapshot_dir, files)
         if files:
             S.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
             log.info("Cleaned up sightings older than %g days (%d pictures removed)", days, removed)
     except Exception:
         log.exception("Clean-up of old sightings failed")
+
+
+def trim_disk():
+    """Every 10 minutes: keep the pictures under storage.max_pictures_gb, and storage.keep_free_gb free on the disk."""
+    try:
+        gb = lambda key, default: max(0.0, float(S.settings.get("storage", key, default=default) or 0)) * disk.GB  # noqa: E731
+        cams = {r["camera"] for r in S.db.query("SELECT DISTINCT camera FROM events WHERE source='live'")}
+        cams |= {c.id for c in S.settings.cameras}
+        S.disk = disk.trim(S.db, S.settings.snapshot_dir, sorted(cams - set(S.uploads)),
+                           gb("max_pictures_gb", 20), gb("keep_free_gb", 5))
+    except Exception:
+        log.exception("Checking the disk space failed")
 
 
 def _template_classes() -> list[str]:
@@ -504,6 +510,7 @@ def status(request: Request):
         "title": s.get("app", "title", default="WiseWatch"),
         "model": {"loaded": det is not None, "error": S.model_error,
                   "weights": det.weights.name if det else str(s.weights), "label": det.label if det else None,
+                  "on_card": det is not None and getattr(det, "device", "cpu") != "cpu", "card_failed": bool(gpu.lost()),
                   "setting": str(s.get("model", "weights", default="auto")),
                   "classes": S.parser.classes if S.parser else []},
         "features": {
@@ -515,6 +522,8 @@ def status(request: Request):
         "uploads": [_upload_info(cid) for cid in S.uploads],
         "cameras": _plain_cameras(_cameras_info()) if hide else _cameras_info(),
         "zones": sorted({z.name for c in s.cameras for z in c.zones}),
+        "disk": {"low": bool(S.disk) and S.disk["free"] < disk.STOP_FREE,
+                 "pictures_gb": round(S.disk.get("bytes", 0) / disk.GB, 2)},
         "counts": nums["counts"],
         "today": nums["today"],
         "live_today": nums["live_today"],

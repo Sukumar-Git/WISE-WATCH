@@ -717,6 +717,8 @@
     "Frames": "ఫ్రేమ్‌లు",
     "Notes": "గమనికలు",
     "yolo11n by class": "తరగతి వారీగా yolo11n",
+    "The graphics card stopped working, so WiseWatch now uses the slower processor. Restart WiseWatch to use the card again.": "గ్రాఫిక్స్ కార్డ్ పనిచేయడం ఆగిపోయింది, కాబట్టి వైజ్‌వాచ్ ఇప్పుడు నెమ్మదిగా ఉండే ప్రాసెసర్‌ను వాడుతోంది. కార్డ్‌ను మళ్లీ వాడటానికి వైజ్‌వాచ్‌ను మళ్లీ ప్రారంభించండి.",
+    "The disk is almost full, so new sightings are saved without pictures. Free some space on the WiseWatch computer.": "డిస్క్ దాదాపు నిండిపోయింది, కాబట్టి కొత్తగా కనిపించినవి చిత్రాలు లేకుండా సేవ్ అవుతున్నాయి. వైజ్‌వాచ్ కంప్యూటర్‌లో కొంత ఖాళీ చేయండి.",
   });
 
   // ===== wall mode, colours =====
