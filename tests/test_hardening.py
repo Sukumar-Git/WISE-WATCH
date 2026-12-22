@@ -61,6 +61,7 @@ def test_no_page_needs_an_inline_script():
 def test_a_huge_index_is_refused_before_it_is_all_read(monkeypatch):
     from fastapi import HTTPException
     from starlette.requests import Request
+    monkeypatch.setattr(main.S, "db", None)          # whatever another test left open or closed there
     monkeypatch.setattr(main, "R1_MAX_BYTES", 1000)
     read = []
 

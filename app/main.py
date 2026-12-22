@@ -988,6 +988,7 @@ def _register_upload(cam_id: str, name: str, filename: str, owner: str | None = 
 def _save_uploads():
     items = [{"id": c.id, "name": c.name, "file": Path(c.source).name, "owner": S.upload_owner.get(c.id)}
              for c in S.settings.cameras if c.id in S.uploads]
+    _uploads_file().parent.mkdir(parents=True, exist_ok=True)      # not there yet on a fresh copy
     _uploads_file().write_text(json.dumps(items, indent=1), encoding="utf-8")
 
 
