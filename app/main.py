@@ -26,7 +26,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
-from . import demo
+from . import cloud_sync, demo
 from .auth import Auth, LoginGate
 from .actions import LABELS as ACTION_LABELS
 from .config import ROOT, Camera, load_settings
@@ -104,6 +104,7 @@ class State:
         self.clip = None       # phase 2: CLIP for 'ask in words' and re-identification
         self.embedder = None
         self.acc_job: dict = {}
+        self.cloud = None      # reports alerts to WiseWatch Cloud, only if .env says so (app/cloud_sync.py)
 
 
 S = State()
@@ -222,6 +223,22 @@ def start_everything(settings=None, start_cameras: bool = True, detector=None):
     except Exception as exc:
         log.warning("Night Report schedule not started: %s", exc)
 
+    # 6. WiseWatch Cloud, only if .env has its address and key
+    if start_cameras:
+        S.cloud = cloud_sync.from_settings(s, S.db, _cloud_cameras)
+        if S.cloud:
+            S.cloud.start()
+
+
+def _cloud_cameras() -> list[dict]:
+    """Names and health only. A camera's address can hold its password, so it never leaves this computer."""
+    out = []
+    for c in S.settings.cameras:
+        if c.id not in S.uploads:
+            w = S.workers.get(c.id)
+            out.append({"id": c.id, "name": c.name, "online": w is not None and w.status == "running"})
+    return out
+
 
 def purge_old():
     """Forget live sightings (and their pictures) older than storage.keep_days, so the disk never fills up.
@@ -269,6 +286,8 @@ def make_report() -> dict:
 
 
 def stop_everything():
+    if S.cloud:
+        S.cloud.stop()
     if S.embedder:
         S.embedder.stop()
     for w in list(S.workers.values()) + [u for u in S.uploads.values() if u]:

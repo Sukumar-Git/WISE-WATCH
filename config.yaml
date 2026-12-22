@@ -122,6 +122,10 @@ night_report:
   busy_factor: 2.0         # an hour this many times busier than normal is flagged
   send_whatsapp: false     # also send the report text to WhatsApp
 
+# WiseWatch Cloud (only used when its address and key are in .env)
+cloud:
+  sync_seconds: 60         # how often to report alerts and camera health
+
 follow:
   max_gap_seconds: 180     # how long someone can take to walk between neighbouring cameras
 

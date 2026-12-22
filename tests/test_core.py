@@ -262,3 +262,14 @@ def test_follow_across_cameras(settings, db):
     e = ev(db, "person", "red", None, "cam1", ts=t, track="p1")
     res = follow(db, settings, e["id"], dict(CAMS))
     assert [p["track_uid"] for p in res["path"]] == ["p1", "p2"]
+
+def test_a_colour_describes_clothes_not_the_person():
+    from app.actions import thing
+    assert thing({"object": "person", "colour": "black"}) == "person in black"
+    assert thing({"object": "car", "colour": "black"}) == "black car"
+    assert thing({"object": "person", "colour": None}) == "person"
+    ev = {"object": "person", "colour": "black", "zone": "main gate", "camera": "cam1", "ts": 0, "action": "running"}
+    from types import SimpleNamespace
+    fake = SimpleNamespace(camera_names={}, s=SimpleNamespace(get=lambda *a, default=None: default))
+    text = LiveWatch.message(fake, {"text": "person"}, ev)
+    assert "Running (person in black) at the main gate" in text and "black person" not in text

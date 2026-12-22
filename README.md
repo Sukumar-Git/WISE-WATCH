@@ -9,6 +9,8 @@ behind and loitering. You can type things like "red bike at the main gate" or
 a short report of each night.
 
 Everything runs on your computer. No account, no cloud, nothing is uploaded anywhere.
+(Only if you switch it on: [WiseWatch Cloud](cloud/README.md) shows the alerts of many sites on one page. Video and pictures
+still never leave the computer.)
 
 ---
 
@@ -92,6 +94,7 @@ secrets: it is in `.gitignore` and `.dockerignore`, so it is never committed or 
 | `WISEWATCH_CONFIG`, `WISEWATCH_ENV` | `config.yaml`, `.env` | Use another settings or secrets file. Set them in the shell. |
 | `CALLMEBOT_PHONE`, `CALLMEBOT_APIKEY` | empty | WhatsApp alerts. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Telegram alerts (backup). |
+| `WISEWATCH_CLOUD_URL`, `WISEWATCH_CLOUD_KEY` | empty | Report alerts to [WiseWatch Cloud](cloud/README.md). Both empty means nothing is sent. |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Behind a HTTPS proxy: the proxy address to trust (then the cookie is marked `Secure`). |
 
 ---

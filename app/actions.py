@@ -26,6 +26,14 @@ LABELS = {
 }
 
 
+def thing(ev: dict) -> str:
+    """"red car", but "person in black": a person's colour is their clothes, so never "black person"."""
+    colour, obj = ev.get("colour"), ev["object"]
+    if not colour:
+        return obj
+    return f"person in {colour}" if obj == "person" else f"{colour} {obj}"
+
+
 class ActionChecker:
     def __init__(self, settings):
         g = lambda key, default: settings.get("unusual", key, default=default)  # noqa: E731

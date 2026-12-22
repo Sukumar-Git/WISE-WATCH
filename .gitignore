@@ -6,6 +6,7 @@ __pycache__/
 .pytest_cache/
 
 # Secrets and per-machine state
+cloud/api/.devdb/
 .env
 data/session.key
 
