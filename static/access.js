@@ -1,14 +1,10 @@
-/* WiseWatch comfort settings for the people who sit in front of the cameras.
-   One small menu (the "Aa" button at the top) with: language, theme (light, dark or follow the computer), text size, high contrast, less movement,
-   spoken alerts and an alert sound. Each person's choices stay in this browser only.
+/* WiseWatch comfort settings for the people who sit in front of the cameras: language, theme, colours, text size,
+   high contrast, less movement and an alert sound. Each person's choices stay in this browser only.
 
    Other scripts use window.WWA:
      WWA.notify(text, { sev: "red"|"amber", urgent: true, quiet: true })
-        tells a screen reader (live region), speaks it aloud if the person asked for that, and beeps for
-        warnings and alerts if the person asked for that.
-     WWA.prefs   the current choices.
-   Speech uses only voices that run on this computer. A voice that sends the words to the internet is never
-   used, because WiseWatch promises nothing leaves this computer. */
+        tells a screen reader (live region), and beeps for warnings and alerts if the person switched that on.
+     WWA.prefs   the current choices. */
 (function () {
   "use strict";
   var I = window.I18N || { t: function (s) { return s; }, lang: "en", langs: { en: { native: "English", speech: "en-IN" } }, setLang: function () {} };
@@ -22,8 +18,7 @@
     contrast: root.dataset.contrast || "normal",
     theme: root.dataset.themePref || "system",
     motion: root.dataset.motion || "auto",
-    speak: get("ww-speak") !== "0",     // on until a person switches it off: a guard must hear an alert
-    sound: get("ww-sound") !== "0",
+    sound: get("ww-sound") === "1",     // quiet until a person switches it on
   };
 
   var el = function (tag, attrs) {
@@ -54,28 +49,6 @@
     setTimeout(function () { box.textContent = text; }, 40);   // a change is what a screen reader reads out
   }
 
-  // ------------------------------------------------------------ voice (local voices only)
-  var synth = window.speechSynthesis || null;
-  function voiceFor(langTag) {
-    if (!synth) return null;
-    var want = String(langTag).toLowerCase(), base = want.slice(0, 2);
-    var list = synth.getVoices().filter(function (v) { return v.localService && String(v.lang).toLowerCase().slice(0, 2) === base; });
-    for (var i = 0; i < list.length; i++) if (String(list[i].lang).toLowerCase().replace("_", "-") === want) return list[i];
-    return list[0] || null;
-  }
-  function say(text, urgent) {
-    if (!synth) return;
-    var voice = voiceFor(I.speechLang || "en-IN");
-    if (!voice) return;
-    if (synth.speaking || synth.pending) {
-      if (!urgent) return;          // never pile up: a busy camera must not read a queue of old sightings
-      synth.cancel();
-    }
-    var u = new SpeechSynthesisUtterance(text);
-    u.voice = voice; u.lang = voice.lang; u.rate = 0.95;
-    synth.speak(u);
-  }
-
   // ------------------------------------------------------------ sound
   var ctx = null;
   function beep(sev) {
@@ -96,11 +69,21 @@
     } catch (e) { /* no audio on this computer */ }
   }
 
+  // Only one WiseWatch page makes sound, however many are open, and a page that closes falls silent at once.
+  var mayPlay = !navigator.locks, gone = false;
+  if (navigator.locks) navigator.locks.request("ww-sound", function () { mayPlay = true; return new Promise(function () { /* kept until this page closes */ }); }).catch(function () { mayPlay = true; });
+  function hush() {
+    gone = true;
+    if (ctx) { ctx.close().catch(function () { /* already closed */ }); ctx = null; }
+  }
+  addEventListener("pagehide", hush);
+  addEventListener("pageshow", function () { gone = false; });
+
   function notify(text, o) {
     o = o || {};
     if (!o.quiet) announce(text, !!o.urgent);
+    if (gone || !mayPlay) return;
     if (prefs.sound && o.sev) beep(o.sev);
-    if (prefs.speak) say(text, !!o.urgent);
   }
 
   // ------------------------------------------------------------ the menu
@@ -134,20 +117,30 @@
       hint || null);
   }
 
-  function voiceNote() {
-    var native = (I.langs[I.lang] || {}).native || I.lang;
-    if (!synth) return t("Voice is not available in this browser.");
-    return voiceFor(I.speechLang) ? t("This computer has a {language} voice.", { language: native })
-      : t("This computer has no {language} voice. Alerts still show as text.", { language: native });
+  // New colours spread out from the button that asked for them. With less movement they just change.
+  function recolour(change, from) {
+    var calm = prefs.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!document.startViewTransition || calm || document.hidden) { change(); return; }
+    var b = from ? from.getBoundingClientRect() : { left: innerWidth, right: innerWidth, top: 0, bottom: 0 };
+    var x = ((b.left + b.right) / 2 / innerWidth * 100).toFixed(1), y = ((b.top + b.bottom) / 2 / innerHeight * 100).toFixed(1);
+    root.classList.add("recolour");
+    var vt = document.startViewTransition(change);
+    vt.ready.then(function () {
+      root.animate({ clipPath: ["circle(0% at " + x + "% " + y + "%)", "circle(150% at " + x + "% " + y + "%)"] },
+        { duration: 620, easing: "cubic-bezier(.65, 0, .2, 1)", pseudoElement: "::view-transition-new(root)" });
+    }).catch(function () { /* skipped: the colours still changed */ });
+    vt.finished.finally(function () { root.classList.remove("recolour"); });
+  }
+  function setPalette(name) {
+    recolour(function () { window.WWPalette.apply(name); }, document.getElementById("userBtn") || document.getElementById("prefsBtn"));
+    var radio = document.getElementById("pf-palette-" + name);
+    if (radio) radio.checked = true;
   }
 
   function build(host) {
-    var langNative = (I.langs[I.lang] || {}).native || "English";
-    var btn = el("button", { class: "prefs-btn", type: "button", id: "prefsBtn", "aria-haspopup": "dialog", "aria-expanded": "false", "aria-controls": "prefsPop", "aria-label": t("Language and comfort settings") },
-      el("span", { class: "prefs-aa", "aria-hidden": "true", text: "Aa" }),
-      el("span", { class: "prefs-lang", lang: I.lang, text: langNative }));
+    var body = document.getElementById("settingsBody");         // the dashboard has a Settings panel
+    var btn = body ? document.getElementById("userBtn") : el("button", { class: "set-btn", type: "button", id: "prefsBtn", "aria-haspopup": "dialog", "aria-expanded": "false", "aria-controls": "prefsPop" }, el("span", { text: t("Settings") }));
     var pop = el("div", { class: "menu-pop prefs-pop", id: "prefsPop", role: "dialog", "aria-label": t("Language and comfort settings"), hidden: true });
-    pop.append(el("p", { class: "menu-title", text: t("Language and comfort settings") }));
 
     pop.append(radioGroup("lang", t("Language"),
       [{ value: "en", text: "English", lang: "en" }, { value: "te", text: "తెలుగు", lang: "te" }, { value: "hi", text: "हिन्दी", lang: "hi" }],
@@ -160,7 +153,7 @@
     };
     var themeGroup = radioGroup("theme", t("Theme"),
       [{ value: "light", text: t("Light") }, { value: "dark", text: t("Dark") }, { value: "system", text: t("System") }],
-      prefs.theme, function (v) { prefs.theme = v; if (window.WWTheme) window.WWTheme.apply(v); else set("ww-theme", v); });
+      prefs.theme, function (v) { recolour(function () { prefs.theme = v; if (window.WWTheme) window.WWTheme.apply(v); else set("ww-theme", v); }, btn); });
     themeGroup.querySelectorAll("label").forEach(function (lab, i) {
       var key = ["light", "dark", "system"][i], inner = lab.firstChild;
       var wrap = el("span", { class: "th-ic" });
@@ -169,6 +162,12 @@
       lab.append(wrap);
     });
     pop.append(themeGroup);
+    var paletteGroup = radioGroup("palette", t("Colours"),
+      [{ value: "forest", text: t("Forest") }, { value: "velvet", text: t("Velvet") }, { value: "navy", text: t("Navy") }, { value: "cobalt", text: t("Cobalt") }],
+      root.dataset.palette, function (v) { setPalette(v); });
+    paletteGroup.classList.add("pf-palettes");
+    paletteGroup.querySelectorAll("label").forEach(function (lab) { lab.prepend(el("i", { class: "sw sw-" + lab.htmlFor.slice(11), "aria-hidden": "true" })); });
+    pop.append(paletteGroup);
 
     pop.append(radioGroup("size", t("Text size"),
       [{ value: "md", text: t("Normal"), cls: "sz-md" }, { value: "lg", text: t("Large"), cls: "sz-lg" }, { value: "xl", text: t("Extra large"), cls: "sz-xl" }],
@@ -181,22 +180,13 @@
       prefs.motion = on ? "reduce" : "auto"; set("ww-motion", prefs.motion); apply();
     }));
 
-    var note = el("p", { class: "pf-note", id: "pfVoiceNote", text: voiceNote() });
-    var test = el("button", { class: "btn btn-sm", type: "button", text: t("Test the voice") });
-    test.addEventListener("click", function () { say(t("Voice test. WiseWatch will say new alerts like this."), true); });
-    pop.append(toggle("pf-speak", t("Speak new alerts aloud"), prefs.speak, function (on) {
-      prefs.speak = on; set("ww-speak", on ? "1" : "0");
-      if (on) say(t("Voice test. WiseWatch will say new alerts like this."), true);
-    }, el("div", { class: "pf-sub" }, note, test)));
     pop.append(toggle("pf-sound", t("Play a sound for alerts"), prefs.sound, function (on) {
       prefs.sound = on; set("ww-sound", on ? "1" : "0");
       if (on) beep("amber");
     }));
     pop.append(el("p", { class: "pf-note", text: t("Saved on this computer only.") }));
 
-    // voices load a moment after the page does
-    if (synth && synth.addEventListener) synth.addEventListener("voiceschanged", function () { note.textContent = voiceNote(); });
-
+    if (body) { body.append.apply(body, Array.from(pop.childNodes)); return; }
     function open(on) {
       pop.hidden = !on;
       btn.setAttribute("aria-expanded", String(on));
@@ -213,9 +203,9 @@
     apply();
     regions();
     var host = document.getElementById("prefsHost");
-    if (host) build(host);
+    if (host || document.getElementById("settingsBody")) build(host);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 
-  window.WWA = { notify: notify, announce: announce, say: say, beep: beep, prefs: prefs };
+  window.WWA = { notify: notify, announce: announce, beep: beep, prefs: prefs, setPalette: setPalette };
 })();

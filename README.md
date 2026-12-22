@@ -60,8 +60,8 @@ Forgot the password? Just look in the `.env` file, or set a new one there.
 | Role | `.env` settings | What it can do |
 |---|---|---|
 | **admin** | `WISEWATCH_USERNAME`, `WISEWATCH_PASSWORD` | Everything, including the **Audit log** screen, the access log and the sample data. |
-| **supervisor** | `WISEWATCH_SUPERVISOR_USERNAME` (default `supervisor`), `WISEWATCH_SUPERVISOR_PASSWORD` | Every view, including Ask & metrics, the night report and the test message. Sees and manages **everybody's** watches and videos. No audit log, no sample data. |
-| **operator** | `WISEWATCH_OPERATOR_USERNAME` (default `operator`), `WISEWATCH_OPERATOR_PASSWORD` | The front-line guard: cameras, Overview, Search, Unusual, Follow, Night Report (read), Timeline, Alerts and reports. Their **own** watches (alerts on their dashboard only) and their **own** videos. No Ask & metrics, no report run, no audit log. |
+| **supervisor** | `WISEWATCH_SUPERVISOR_USERNAME` (default `supervisor`), `WISEWATCH_SUPERVISOR_PASSWORD` | Every view, including the night report and the test message. Sees and manages **everybody's** watches and videos. No audit log, no sample data. |
+| **operator** | `WISEWATCH_OPERATOR_USERNAME` (default `operator`), `WISEWATCH_OPERATOR_PASSWORD` | The front-line guard: cameras, Overview, Search, Unusual, Follow, Night Report (read), Saved, Alerts and reports. Their **own** watches (alerts on their dashboard only) and their **own** videos. No report run, no audit log. |
 
 (`WISEWATCH_VIEWER_USERNAME` / `WISEWATCH_VIEWER_PASSWORD` from older versions still work and mean the operator.)
 
@@ -101,6 +101,11 @@ secrets: it is in `.gitignore` and `.dockerignore`, so it is never committed or 
 
 ## What you see
 
+- **Settings:** the button at the top right has everything: language, theme, colours (Forest, Velvet, Navy, Cobalt), text size, alert sounds, your account and the system state.
+- **Saved:** open any sighting and press **Save this moment** to keep it with a note. Saved moments stay until you remove them, even after old footage is cleared.
+- **Camera health:** WiseWatch warns you when a camera stops sending pictures, and again when it is back.
+- **Wall mode:** the button above the cameras fills the screen with only the cameras, the clock and the newest sighting. Esc leaves it.
+- **Start page:** one sentence tells you if anything needs you. The ring around the live camera is the day, midnight on top: press any hour to see what was there.
 - **Light, dark or system:** open the **Aa** button at the top (it is on the login page too) and pick
   **Light**, **Dark** or **System**. System follows your computer and changes by itself when your computer
   switches at sunset. The choice is kept in this browser only.
@@ -133,30 +138,7 @@ Watch the "Running" flags appear in the Unusual tab.
 
 ---
 
-## Phase 2 (MC-2): R1 and R2
-
-Two new views in the menu, under **Investigate**:
-
-- **Timeline (R1, key 8):** press **Load 3 samples**. Each video is checked in your browser with
-  YOLO11n (ONNX Runtime Web, WebGPU if your browser has it, otherwise WebAssembly). All three sit on
-  one timeline with markers. The courtyard videos get the walkway zone. Press **Person in zone > 10 s**:
-  it finds people in both courtyard videos in milliseconds. Click a result to jump to it, press
-  **Export ±10 s** to download the clip (ffmpeg.wasm). Each index is saved in the browser (IndexedDB)
-  and in WiseWatch's database, so opening the page again needs no re-indexing.
-- **Ask & metrics (R2, key 9):** type a sentence like `red bike near gate`. Every tracked object's
-  picture has a CLIP embedding (CLIP ViT-B/32), and the closest pictures come first.
-  You can also ask in Telugu or Hindi, in their own script or typed in English letters
-  (`గేటు దగ్గర ఎర్ర సైకిల్`, `gate ke paas laal cycle`). A CCTV word list turns the question into English
-  first, and the page shows what it understood. Below it:
-  - **Accuracy:** precision and recall of YOLO11n/s/m on 200 hand-labelled frames
-    (PASCAL VOC 2007 test, in `data/eval/voc200`). **Measure again** re-runs it.
-  - **Speed:** **Measure speed now** times YOLO11n on 40 video frames with WebGPU and with WASM in
-    your browser and saves the numbers.
-  - **Same person across clips:** pick a person to see the most similar people on other cameras and in
-    your uploaded clips. Tip: upload `samples/courtyard_3x_speed_running_test.mp4` in **Your videos** first.
-
-The first start after this update downloads the CLIP model once (about 300 MB, from the Ultralytics
-GitHub release) into `models/`. The pill at the top of **Ask & metrics** shows the progress.
+## Python version
 
 Python: use **3.12** (3.11 and 3.13 also work). Python 3.14 is too new for PyTorch on Windows.
 
@@ -208,9 +190,8 @@ One more view under **Investigate**: **Alerts & reports** (key **0**). It turns 
   as you read it, including alerts, toasts, the report screens and the audit log. `python scripts/i18n_audit.py` lists any English
   text that has no translation yet, and the test suite fails if there is one. (The exported PDF report stays in English: the PDF
   fonts have no Telugu or Hindi letters.)
-- **Alerts you do not have to read.** A live alert has a red edge, a warning sign, a flashing picture, a three-tone buzzer and,
-  where the computer has a voice for the chosen language, a spoken sentence. The buzzer and the voice are **on** by default;
-  switch them off in the **Aa** menu. Screen readers hear the alert too.
+- **Alerts you do not have to read.** A live alert has a red edge, a warning sign, a flashing picture and, if you switch it on in
+  **Settings**, a three-tone buzzer (off by default). Screen readers hear the alert too.
 - **Phones.** The dashboard has no sideways scrolling from 360 px wide. Lighthouse accessibility (360 px wide, signed in):
   **99** for the dashboard and **100** for the login page. Repeat it with
   `npx lighthouse http://127.0.0.1:8000/ --only-categories=accessibility` (add the sign-in cookie with `--extra-headers`).
@@ -220,14 +201,6 @@ One more view under **Investigate**: **Alerts & reports** (key **0**). It turns 
 
 | Requirement | Where | Checked by |
 |---|---|---|
-| 3 or more recordings in one timeline with markers | **Timeline** (`static/r1/`) | `tests/js/r1.test.mjs`, `tests/test_browser_flow.py` |
-| Filter by class, time range, drawn zone, minimum dwell, under 2 s | **Timeline** search (`static/r1/search.js`) | `tests/js/r1.test.mjs` |
-| Click a result to jump to the frame, export the clip around it (10 s each side) | **Timeline** (`exporter.js`, ffmpeg.wasm) | `tests/test_browser_flow.py` |
-| Index saved in IndexedDB and reused | `static/r1/store.js` | `tests/js/r1.test.mjs`, `tests/test_phase2.py` |
-| Queries like "red bike near gate" (CLIP) | **Ask & metrics** (`app/phase2.py`) | `tests/test_phase2*.py` |
-| Precision and recall on 200 labelled frames | **Ask & metrics**, `data/eval/voc200` | `tests/test_phase2.py` |
-| Indexing speed, WebGPU against WASM | **Ask & metrics** | `tests/test_phase2.py` |
-| Same person across clips | **Ask & metrics** | `tests/test_phase2.py` |
 | Live webcam or RTSP rule, alert on zone entry | **Alerts & reports** (`static/r3/`) | `tests/js/r3.test.mjs` |
 | Incident report PDF with frames and timestamps | **Alerts & reports** (jsPDF) | `tests/js/r3.test.mjs`, `tests/test_browser_flow.py` |
 | SHA-256 of the exported clip | **Alerts & reports** | `tests/js/r3.test.mjs` |

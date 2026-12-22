@@ -378,12 +378,12 @@ class LoginGate:
         "/", "/api/me", "/ws", "/favicon.ico",
         "/api/live", "/api/live/feed", "/api/status", "/api/overview", "/api/events", "/api/unusual",
         "/api/search", "/api/parse", "/api/watches", "/api/alerts", "/api/report/latest", "/api/reports",
-        "/api/people", "/api/follow-examples", "/api/videos", "/api/r1/index"})
+        "/api/people", "/api/follow-examples", "/api/videos", "/api/saved", "/api/paths", "/api/r1/index"})
     USER_GET_PREFIXES = ("/static/", "/api/events/", "/api/follow/", "/api/r1/samples/",
                          "/api/r1/index/", "/media/", "/snapshots/")
     USER_POST_EXACT = frozenset({"/api/look-closer", "/api/watches", "/api/watches/preview", "/api/videos"})
-    USER_CHANGE_PREFIXES = {"PATCH": ("/api/watches/",), "DELETE": ("/api/watches/", "/api/videos/"),
-                            "PUT": ("/api/r1/index/",)}
+    USER_CHANGE_PREFIXES = {"PATCH": ("/api/watches/",), "DELETE": ("/api/watches/", "/api/videos/", "/api/saved/"),
+                            "PUT": ("/api/r1/index/", "/api/saved/")}
     CAMERA_FILES = frozenset({"stream", "frame.jpg"})   # /api/cameras/<id>/stream and /frame.jpg
     # the parts only an admin may open: who did what (audit log, access log) and the sample data
     ADMIN_ONLY_EXACT = frozenset({"/api/protection", "/api/audit", "/api/audit.csv", "/api/demo", "/api/demo/rebuild"})
@@ -422,7 +422,7 @@ class LoginGate:
         if method == "POST":
             return path in self.USER_POST_EXACT
         prefixes = self.USER_CHANGE_PREFIXES.get(method)
-        return bool(prefixes) and path.startswith(prefixes) and len(path) > max(len(p) for p in prefixes)
+        return bool(prefixes) and any(path.startswith(p) and len(path) > len(p) for p in prefixes)
 
     def from_elsewhere(self, scope) -> bool:
         """True when a page of another website (or of another program on this computer) made the browser send this.

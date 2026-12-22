@@ -14,7 +14,7 @@
     { icon: "📹", title: "See every camera", body: "Overview shows today's numbers and a live wall of all your cameras. Click a camera to open it bigger.", tab: "overview" },
     { icon: "🔎", title: "Search in plain words", body: "Type things like “red bike at the main gate”. Press Ctrl K from anywhere to search or jump to a view.", tab: "search" },
     { icon: "🔔", title: "Know when it matters", body: "Unusual shows running, falls, bags left behind and loitering. Live Watch alerts you, on the dashboard or by WhatsApp, for anything you ask it to watch for.", tab: "unusual" },
-    { icon: "Aa", title: "Make it comfortable", body: "The Aa button changes the language, theme, text size and spoken alerts. You can replay this tour from your profile menu.", tab: null },
+    { icon: "Aa", title: "Make it comfortable", body: "Settings has the language, colours, text size and alert sound. You can replay this tour from there.", tab: null },
   ];
 
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
@@ -79,7 +79,7 @@
 
   function init() {
     var btn = document.getElementById("tourBtn");
-    if (btn) btn.addEventListener("click", function () { var m = document.getElementById("userMenu"); if (m) m.hidden = true; start(btn); });
+    if (btn) btn.addEventListener("click", function () { start(btn); });
     // first visit only; wait a moment so the dashboard has drawn behind it
     if (!get(DONE_KEY)) setTimeout(function () { if (!get(DONE_KEY)) start(null); }, 1200);
   }

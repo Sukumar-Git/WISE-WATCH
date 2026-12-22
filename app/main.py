@@ -699,6 +699,54 @@ def one_event(event_id: RowId):
     return out
 
 
+@app.get("/api/paths")
+def recent_paths():
+    """The last longer walks the cameras followed, as points from 0 to 1. The start page draws them behind everything."""
+    rows = S.db.query("SELECT path FROM tracks WHERE path IS NOT NULL AND max_move > 0.15 ORDER BY first_ts DESC LIMIT 28")
+    out = []
+    for r in rows:
+        pts = json.loads(r["path"] or "[]")
+        if len(pts) > 5:
+            step = max(1, len(pts) // 24)
+            out.append([[round(p[0], 3), round(p[1], 3)] for p in pts[::step]])
+    return out
+
+
+@app.get("/api/saved")
+def list_saved(request: Request):
+    """Sightings somebody kept, newest first. Everyone on the shift sees them; only the person who saved one, a supervisor or an admin changes it."""
+    user = request.scope.get("ww_user")
+    rows = S.db.query("SELECT e.*, s.note, s.who, s.saved_ts FROM saved s JOIN events e ON e.id = s.event_id ORDER BY s.saved_ts DESC LIMIT 300")
+    return [{**_decorate(r), "mine": not _is_user(request) or r["who"] == user} for r in rows]
+
+
+def _may_change_saved(request: Request, event_id: int):
+    row = S.db.one("SELECT who FROM saved WHERE event_id=?", (event_id,))
+    if row and _is_user(request) and row["who"] != request.scope.get("ww_user"):
+        raise HTTPException(403, "Someone else saved this one.")
+    return row
+
+
+@app.put("/api/saved/{event_id}")
+def save_event(event_id: RowId, request: Request, body: dict = Body(default={})):
+    if not S.db.event(event_id):
+        raise HTTPException(404, "That sighting no longer exists.")
+    note = str(body.get("note") or "").strip()[:1000]
+    if _may_change_saved(request, event_id):
+        S.db.execute("UPDATE saved SET note=? WHERE event_id=?", (note, event_id))
+    else:
+        S.db.execute("INSERT INTO saved (event_id, note, who, saved_ts) VALUES (?,?,?,?)",
+                     (event_id, note, request.scope.get("ww_user"), time.time()))
+    return {"ok": True}
+
+
+@app.delete("/api/saved/{event_id}")
+def unsave_event(event_id: RowId, request: Request):
+    _may_change_saved(request, event_id)
+    S.db.execute("DELETE FROM saved WHERE event_id=?", (event_id,))
+    return {"ok": True}
+
+
 @app.get("/api/unusual")
 def unusual(hours: float = Query(24, gt=0, le=24 * 8), limit: int = Query(60, ge=1, le=300)):
     """Running, possible falls, bags left behind, loitering and crowds: newest first."""

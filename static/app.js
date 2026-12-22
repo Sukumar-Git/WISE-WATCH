@@ -4,6 +4,7 @@
 
   const I = window.I18N, t = I.t, N = I.n, A = window.WWA || { notify() {}, prefs: {} };
   const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => root.querySelectorAll(sel);
   const el = (tag, attrs = {}, ...kids) => {
     const n = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
@@ -126,6 +127,7 @@
   }
 
   function toast(title, sub, opts = {}) {
+    if (!opts.error && window.WWIsland) return window.WWIsland.show(title, sub, { ...opts, pic: opts.snapshot ? snapUrl(opts.snapshot) : "" });
     const t = el("div", { class: "toast" + (opts.error ? " err" : "") + (opts.sev ? " " + opts.sev : ""), role: "status" },
       opts.snapshot ? img(snapUrl(opts.snapshot), opts.alt || title) : null,
       el("div", { class: "row-main", onclick: opts.onclick || null },
@@ -246,6 +248,7 @@
       actions.append(el("button", { class: "btn btn-primary", type: "button", onclick: () => { modal.close(); showTab("follow"); loadFollow(ev.id); } }, "Follow this person"));
     }
     if (ev.snapshot) actions.append(el("a", { class: "btn", href: snapUrl(ev.snapshot), download: "", text: "Save the picture" }));
+    document.dispatchEvent(new CustomEvent("ww-open", { detail: ev }));
     modal.showModal();
   }
   // The tracked path, drawn over the clip. Points are 0-1 across and down the picture.
@@ -294,18 +297,22 @@
   $("#camClose").addEventListener("click", () => closeModal($("#camModal")));
 
   // ------------------------------------------------------------ tabs
-  const TABS = ["overview", "search", "unusual", "watch", "report", "follow", "videos", "timeline", "ask", "alerts", "audit"];
-  const TAB_NAMES = { overview: "Overview", search: "Search", unusual: "Unusual", watch: "Live Watch", report: "Night Report", follow: "Follow", videos: "Your videos", timeline: "Timeline", ask: "Ask & metrics", alerts: "Alerts & reports", audit: "Audit log" };
+  const TABS = ["overview", "search", "unusual", "watch", "report", "follow", "videos", "saved", "alerts", "audit"];
+  const TAB_NAMES = { overview: "Overview", search: "Search", unusual: "Unusual", watch: "Live Watch", report: "Night Report", follow: "Follow", videos: "Your videos", saved: "Saved", alerts: "Alerts & reports", audit: "Audit log" };
   const still = () => calm() || document.documentElement.dataset.motion === "reduce";
   // The blue marker in the menu glides to the chosen view.
   const mark = el("span", { class: "tab-mark", "aria-hidden": "true" });
   function moveMark(glide) {
-    const on = document.querySelector('.tab[aria-selected="true"]');
-    if (!on || !on.offsetHeight) return;
-    if (!mark.isConnected) { on.parentElement.append(mark); on.parentElement.classList.add("marked"); }
+    const on = document.querySelector('.tab[aria-selected="true"]'), more = $("#moreBtn");
+    if (!on) return;
+    const inMore = !!on.closest(".more-pop") && more.offsetWidth > 0, at = inMore ? more : on;
+    $("#moreText").textContent = inMore ? t(TAB_NAMES[on.dataset.tab]) : t("More");
+    more.classList.toggle("on", inMore);
+    if (!at.offsetHeight) return;
+    if (!mark.isConnected) { $(".tabs").append(mark); $(".tabs").classList.add("marked"); }
     mark.style.transition = glide && !still() ? "" : "none";
-    mark.style.height = `${on.offsetHeight}px`;
-    mark.style.transform = `translateY(${on.offsetTop}px)`;
+    mark.style.height = `${at.offsetHeight}px`; mark.style.width = `${at.offsetWidth}px`;
+    mark.style.transform = `translate(${at.offsetLeft}px, ${at.offsetTop}px)`;
   }
   new ResizeObserver(() => moveMark(false)).observe($(".tabs"));      // the menu narrowed, or lost a row for this role
   // Did a mouse or finger ask for this? A keyboard shortcut answers at once, with no motion.
@@ -318,7 +325,6 @@
     const glide = changed && performance.now() - byPointer < 800;
     document.body.classList.toggle("glide", glide);
     state.tab = name;
-    $("#viewTitle").textContent = t(TAB_NAMES[name]);
     document.body.dataset.view = name;
     closeDrawer();
     if (changed && push) window.scrollTo({ top: 0, behavior: "auto" });
@@ -331,6 +337,7 @@
     }
     moveMark(glide);
     if (push && location.hash !== `#${name}`) history.replaceState(null, "", `#${name}`);
+    runStreams();
     if (name === "watch") { state.unseenAlerts = 0; updateBadge(); loadWatches(); loadAlerts(); }
     if (name === "report" && !state.reportLoaded) loadReport();
     if (name === "follow") loadPeople();
@@ -338,12 +345,13 @@
     if (name === "videos") loadVideos();
     if (name === "audit") loadAudit();
     if (name !== "alerts" && window.__r3Loaded) import("/static/r3.js").then((m) => m.hide && m.hide());
-    if (name === "timeline" || name === "ask" || name === "alerts") {
-      // Phase 2 and 3 views are ES modules, loaded the first time they are opened
-      const panel = document.getElementById(`panel-${name}`);
+    if (name === "saved") document.dispatchEvent(new Event("ww-saved"));
+    if (name === "alerts") {
+      // an ES module with its own detector, loaded the first time it is opened
+      const panel = $("#panel-alerts");
       panel.inert = true;      // until its code is here: a quick click would otherwise be lost without a word
-      import(name === "timeline" ? "/static/r1/r1.js" : name === "ask" ? "/static/r2.js" : "/static/r3.js")
-        .then((m) => { if (name === "alerts") window.__r3Loaded = true; m.show && m.show(); })
+      import("/static/r3.js")
+        .then((m) => { window.__r3Loaded = true; m.show && m.show(); })
         .catch((e) => toast("Could not open this view", e.message, { error: true }))
         .finally(() => { panel.inert = false; });
     }
@@ -422,7 +430,6 @@
     renderCamInfo();
   }
 
-  $("#ovAddVideo").addEventListener("click", () => { showTab("videos"); $("#videoFile").click(); });
   async function loadOverview() {
     loadVideos();
     try {
@@ -432,7 +439,6 @@
       countTo($("#statAlerts"), o.alerts);
       countTo($("#statPlates"), o.plates);
       drawTimeline(o.hours);
-      drawSpark(o.hours);
       loadMarks();
     } catch (e) { /* status banner covers it */ }
   }
@@ -444,17 +450,44 @@
     const now = Math.floor(Date.now() / 3600000) * 3600;
     const map = new Map(hours.map((h) => [h.hour_ts, h.n]));
     const rows = [];
+    drawTimeline.rows = rows;
     for (let i = 23; i >= 0; i--) { const t = now - i * 3600; rows.push({ t, n: map.get(t) || 0 }); }
     const max = Math.max(1, ...rows.map((r) => r.n));
-    bars.replaceChildren(...rows.map((r, i) => el("i", {
-      class: i === rows.length - 1 ? "now" : null,
-      style: `height:${Math.max(3, (r.n / max) * 100)}%`,
-      title: t("{time}: {n} sightings", { time: clock(new Date(r.t * 1000)), n: fmtNum(r.n) }),
-    })));
+    if (!bars.children.length) buildHours(bars);       // built once, then only updated: a refresh must not steal the focus
+    [...$$(".tl-hour", bars)].forEach((b, i) => {
+      b.style.setProperty("--v", Math.max(3, (rows[i].n / max) * 100).toFixed(1));
+      b.style.setProperty("--h", new Date(rows[i].t * 1000).getHours());       // its place on the round clock
+      b.setAttribute("aria-label", hourText(rows[i]));
+    });
     const peak = rows.reduce((a, b) => (b.n > a.n ? b : a), rows[0]);
     bars.setAttribute("aria-label", t("Sightings per hour over the last 24 hours") + (peak.n ? t(", busiest at {time}", { time: clock(new Date(peak.t * 1000)) }) : ""));
     const axis = $("#tlAxis");
     axis.replaceChildren(...[0, 6, 12, 18, 23].map((i) => el("span", { text: i === 23 ? "Now" : clock(new Date(rows[i].t * 1000)) })));
+  }
+  const hourText = (r) => t("{time}: {n} sightings", { time: clock(new Date(r.t * 1000)), n: fmtNum(r.n) });
+  // Every hour is a button: point at it to read it, press it to see what was there.
+  function buildHours(bars) {
+    const tip = el("div", { class: "tip tl-tip", hidden: true });
+    const show = (b, i) => { tip.textContent = hourText(drawTimeline.rows[i]); tip.hidden = false; tip.style.left = `${Math.min(bars.offsetWidth - 70, Math.max(70, b.offsetLeft + b.offsetWidth / 2))}px`; };
+    const hide = () => { tip.hidden = true; };
+    for (let i = 0; i < 24; i++) {
+      const b = el("button", { class: "tl-hour" + (i === 23 ? " now" : ""), type: "button", tabindex: i === 23 ? "0" : "-1",
+        onclick: () => searchHour(drawTimeline.rows[i].t), onmouseenter: () => show(b, i), onfocus: () => show(b, i), onmouseleave: hide, onblur: hide }, el("i"));
+      b.firstChild.style.animationDelay = `${i * 14}ms`;
+      bars.append(b);
+    }
+    bars.append(tip);
+    bars.addEventListener("keydown", (e) => {          // one Tab stop, then the arrow keys
+      const all = [...$$(".tl-hour", bars)], at = all.indexOf(document.activeElement);
+      const to = e.key === "ArrowLeft" ? at - 1 : e.key === "ArrowRight" ? at + 1 : e.key === "Home" ? 0 : e.key === "End" ? 23 : -1;
+      if (at < 0 || !all[to]) return;
+      e.preventDefault(); all[at].tabIndex = -1; all[to].tabIndex = 0; all[to].focus();
+    });
+  }
+  function searchHour(ts) {
+    const d = new Date(ts * 1000), h = (n) => `${n % 12 || 12} ${n % 24 < 12 ? "am" : "pm"}`;
+    const q = `between ${h(d.getHours())} and ${h(d.getHours() + 1)} ${d.toDateString() === new Date().toDateString() ? "today" : "yesterday"}`;
+    showTab("search"); $("#q").value = q; runSearch(q);
   }
   async function loadMarks() {
     try {
@@ -468,12 +501,13 @@
       for (const ev of [...r.events].reverse()) {
         const x = Math.min(99, Math.max(1, ((ev.ts - start) / span) * 100));
         const m = el("button", { class: "tl-mark" + (sevOf(ev) === "red" ? " red" : "") + (end - ev.ts < 600 ? " fresh" : ""), type: "button",
-          style: `left:${x}%`, title: `${actLabel(ev)} · ${camOf(ev)} · ${clock(new Date(ev.ts * 1000))}`,
+          style: `left:${x}%;--a:${(new Date(ev.ts * 1000).getHours() + new Date(ev.ts * 1000).getMinutes() / 60) * 15}deg`, title: `${actLabel(ev)} · ${camOf(ev)} · ${clock(new Date(ev.ts * 1000))}`,
           "aria-label": t("{what} on {camera} at {time}. Open it.", { what: actLabel(ev), camera: camOf(ev), time: clock(new Date(ev.ts * 1000)) }) });
         m.addEventListener("click", () => openEvent(ev));
         box.append(m);
       }
       renderUnusualFeed(r.events);
+      document.dispatchEvent(new CustomEvent("ww-unusual", { detail: r.events }));
     } catch (e) { /* ignore */ }
   }
   function unusualItem(ev, fresh) {
@@ -503,9 +537,8 @@
       const im = el("img", { alt: t("{name}, live view with detections", { name: t(c.name) }), src: `/api/cameras/${encodeURIComponent(c.id)}/stream` });
       const off = el("div", { class: "cam-off", hidden: true });
       im.addEventListener("error", () => {
-        off.textContent = c.error || "No picture from this camera yet. Check the camera source in config.yaml.";
-        off.hidden = false;
-        setTimeout(() => { im.src = `/api/cameras/${encodeURIComponent(c.id)}/stream?t=${Date.now()}`; }, 5000);
+        paintOff(off, state.cams[c.id]);
+        setTimeout(() => { if (im.hasAttribute("src")) im.src = `/api/cameras/${encodeURIComponent(c.id)}/stream?t=${Date.now()}`; }, 5000);
       });
       im.addEventListener("load", () => { off.hidden = true; });
       tile.append(im, off, el("span", { class: "cam-scan", "aria-hidden": "true" }),
@@ -518,7 +551,39 @@
       tile.addEventListener("click", () => openCam(c.id));
       box.append(tile);
     }
+    document.dispatchEvent(new Event("ww-cams"));
   }
+  // A picture nobody can see costs the same as one that is watched: stop it, and start it again when it comes into view.
+  let restTimer = 0;
+  function runStreams() {
+    clearTimeout(restTimer);
+    if (document.hidden) { restTimer = setTimeout(() => $$("#cams .cam img").forEach((im) => im.removeAttribute("src")), 20000); return; }
+    const all = state.tab === "overview" || document.body.classList.contains("wallmode");
+    for (const tile of $$("#cams .cam")) {
+      const im = $("img", tile), want = all || tile.classList.contains("main");
+      if (want && !im.hasAttribute("src")) im.src = `/api/cameras/${encodeURIComponent(tile.dataset.cam)}/stream`;
+      else if (!want) im.removeAttribute("src");
+    }
+  }
+  document.addEventListener("visibilitychange", runStreams);
+  // ------------------------------------------------------------ wall mode: only the cameras, full screen
+  function wallNews(ev) { $("#wallLast").textContent = ev ? [sevOf(ev) ? actLabel(ev) : evTitle(ev), camOf(ev), zoneOf(ev), clock(new Date(ev.ts * 1000))].filter(Boolean).join(" · ") : t("Waiting for the first sighting"); }
+  function wallMode(on) {
+    if (on === document.body.classList.contains("wallmode")) return;
+    if (on) {
+      showTab("overview");
+      const n = $$(".cam").length;
+      $("#cams").style.setProperty("--cols", n < 2 ? 1 : n < 5 ? 2 : n < 10 ? 3 : 4);
+      document.documentElement.requestFullscreen?.().catch(() => {});     // refused: it still fills the window
+    } else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    document.body.classList.toggle("wallmode", on);
+    $(on ? "#wallExit" : "#wallBtn").focus();
+  }
+  $("#wallBtn").addEventListener("click", () => wallMode(true));
+  $("#wallExit").addEventListener("click", () => wallMode(false));
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) wallMode(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) wallMode(false); });
+
   // a camera tile lights up for a few seconds when it flags something
   function flashCam(ev) {
     const tile = $(`.cam[data-cam="${CSS.escape(ev.camera)}"]`);
@@ -534,6 +599,28 @@
     const now = I.time(new Date(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     document.querySelectorAll(".cam-clock").forEach((n) => { n.textContent = now; });
   }, 1000);
+  // A camera without a picture says so in plain words, over the last thing it saw. The technical text is in its tooltip.
+  function paintOff(off, c) {
+    off.hidden = false;
+    if (off.dataset.why === (c.error || "")) return;
+    off.dataset.why = c.error || "";
+    off.title = c.error || "";
+    const card = /cuda|gpu/i.test(c.error || "");
+    off.replaceChildren(el("div", { class: "off-in" }, el("strong", { text: t("No live picture") }),
+      el("span", { text: t(card ? "The graphics card stopped. Close WiseWatch and start it again." : "Check the camera, then start WiseWatch again.") })));
+    api(`/api/events?camera=${encodeURIComponent(c.id)}&limit=1`).then((evs) => { if (evs[0] && evs[0].snapshot) off.style.setProperty("--last", `url("${snapUrl(evs[0].snapshot)}")`); }).catch(() => {});
+  }
+  // Camera health: tell the guard once when a camera goes quiet, and once when it is back.
+  const down = new Set();
+  function checkHealth(c) {
+    const bad = c.status === "error";
+    if (bad === down.has(c.id)) return;
+    down[bad ? "add" : "delete"](c.id);
+    document.dispatchEvent(new CustomEvent("ww-health", { detail: Object.values(state.cams).filter((x) => down.has(x.id)) }));
+    const text = t(bad ? "{name} stopped sending pictures" : "{name} is back", { name: t(c.name) });
+    toast(text, "", { sev: bad ? "red" : null, ms: bad ? 9000 : 4000 });
+    A.notify(text, bad ? { sev: "red", urgent: true } : {});
+  }
   function camMeta(c) {
     if (c.status !== "running") return t(c.error ? "Problem" : c.status === "off" ? "Off" : c.status);
     return t("{n} in view", { n: fmtNum(c.active_tracks || 0) });
@@ -543,9 +630,12 @@
     for (const c of Object.values(state.cams)) {
       const tile = $(`.cam[data-cam="${CSS.escape(c.id)}"]`);
       if (!tile) continue;
+      checkHealth(c);
       $(".cam-meta", tile).textContent = camMeta(c);
       $(".cam-name .dot", tile).className = "dot " + (c.status === "running" ? "ok" : "");
-      if (c.error) { const off = $(".cam-off", tile); off.textContent = c.error; off.hidden = false; }
+      const off = $(".cam-off", tile);
+      if (c.error) paintOff(off, c);
+      else if (!off.hidden && c.status === "running" && $("img", tile).naturalWidth) off.hidden = true;
     }
   }
   function openCam(id) {
@@ -583,26 +673,32 @@
           el("span", { class: "row-sub", "data-ts": ev.ts, text: `${camName(ev.camera, ev.camera_name)}${ev.zone ? " · " + zoneOf(ev) : ""} · ${ago(ev.ts)}` }))));
     return li;
   }
+  const waiting = [], KEEP = 12;
+  let feedTimer = 0;
   function addFeed(ev, animate = true) {
     const list = $("#feed");
-    const li = feedItem(ev);
-    li.firstElementChild.style.animation = "none";
-    list.prepend(li);
-    // the newest slides in and pushes the others down; when many arrive at once they just appear
-    const now = performance.now();
-    if (animate && !document.hidden && !still() && now - (addFeed.last || 0) > 450) {
-      const how = { duration: 320, easing: "cubic-bezier(.23, 1, .32, 1)" }, down = `translateY(-${li.offsetHeight + 2}px)`;
-      [...list.children].slice(1, 14).forEach((x) => x.animate([{ transform: down }, { transform: "none" }], how));
-      li.animate([{ opacity: 0, transform: "translateX(14px)" }, { opacity: 1, transform: "none" }], how);
-    }
-    addFeed.last = now;
-    while (list.children.length > 40) list.lastElementChild.remove();
+    if (!animate) { list.prepend(feedItem(ev)); while (list.children.length > KEEP) list.lastElementChild.remove(); return; }
+    waiting.unshift(ev); if (waiting.length > 3) waiting.pop();
+    if (!feedTimer) feedTimer = setTimeout(flushFeed, 5000);
+  }
+  function flushFeed() {
+    feedTimer = 0;
+    const list = $("#feed");
+    if (document.hidden || state.tab !== "overview" || list.matches(":hover, :focus-within")) { if (waiting.length) feedTimer = setTimeout(flushFeed, 3000); return; }
+    const fresh = waiting.splice(0).map(feedItem);
+    if (!fresh.length) return;
+    list.prepend(...fresh);
+    while (list.children.length > KEEP) list.lastElementChild.remove();
+    if (still() || !list.checkVisibility()) return;
+    const step = list.children[1] ? list.children[1].offsetLeft - list.children[0].offsetLeft : 0;
+    list.animate([{ transform: `translateX(${-step * fresh.length}px)` }, { transform: "none" }], { duration: 700, easing: "cubic-bezier(.32, .72, 0, 1)" });
   }
   async function loadFeed() {
     try {
       const evs = await api("/api/events?limit=25&source=live");
       const list = $("#feed");
       list.replaceChildren();
+      wallNews(evs[0]);
       evs.reverse().forEach((e) => addFeed(e, false));
       if (!evs.length) list.append(el("li", { class: "empty", text: "New sightings from the cameras show up here." }));
     } catch (e) { /* ignore */ }
@@ -631,6 +727,8 @@
       if (msg.type === "event") {
         const empty = $("#feed .empty"); if (empty) empty.remove();
         addFeed(msg.data);
+        wallNews(msg.data);
+        document.dispatchEvent(new CustomEvent("ww-sighting", { detail: { ev: msg.data, title: evTitle(msg.data), sub: [camOf(msg.data), zoneOf(msg.data)].filter(Boolean).join(" · "), pic: snapUrl(msg.data.snapshot), open: () => openEvent(msg.data) } }));
         if (msg.data.action) onUnusual(msg.data);
       } else if (msg.type === "alert") {
         onAlert(msg.data);
@@ -822,9 +920,6 @@
       $("#videoCount").textContent = vids.length ? t("{n} added", { n: fmtNum(vids.length) }) : "";
       list.replaceChildren(...vids.slice().reverse().map(videoRow));
       if (!vids.length) list.append(el("li", { class: "empty", text: "No videos added yet." }));
-      const ov = $("#ovVideoList");          // the same videos, on the Overview, so nobody has to hunt for them
-      ov.replaceChildren(...vids.slice().reverse().slice(0, 4).map(videoRow));
-      if (!vids.length) ov.append(el("li", { class: "empty", text: "No videos added yet." }));
       if (vids.some((v) => v.state === "reading") && (state.tab === "videos" || state.tab === "overview")) videoTimer = setTimeout(loadVideos, 1500);
     } catch (e) {
       list.replaceChildren(el("li", { class: "empty", text: e.message }));
@@ -1028,7 +1123,7 @@
       const late = lateHours.has(Math.floor(row.hour_ts / 3600));
       const b = el("div", { class: "bar" + (hot ? " hot" : "") + (late ? " late" : ""), tabindex: "0",
         "aria-label": `${row.label}: ${t("{n} sightings", { n: fmtNum(row.total) })}${row.normal != null ? t(", about {n} is normal", { n: fmtNum(Math.round(row.normal)) }) : ""}` },
-        el("i", { style: `height:${(row.total / max) * 100}%` }),
+        el("i", { style: `height:${(row.total / max) * 100}%;animation-delay:${i * 22}ms` }),
         row.normal != null ? el("span", { class: "norm", style: `bottom:${(row.normal / max) * 100}%` }) : null,
         i % 3 === 0 ? el("small", { text: row.label }) : null);
       const show = () => {
@@ -1166,28 +1261,6 @@
     return s;
   }
 
-  // ------------------------------------------------------------ pop-up menus (sample data, account)
-  const MENUS = [[$("#dataBtn"), $("#dataMenu")], [$("#userBtn"), $("#userMenu")]];
-  function closeMenus(except) {
-    for (const [b, m] of MENUS) if (m !== except && !m.hidden) { m.hidden = true; b.setAttribute("aria-expanded", "false"); }
-  }
-  for (const [btn, menu] of MENUS) {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const open = menu.hidden;
-      closeMenus(menu);
-      menu.hidden = !open;
-      btn.setAttribute("aria-expanded", String(open));
-    });
-  }
-  document.addEventListener("click", (e) => {
-    for (const [b, m] of MENUS) if (!m.hidden && !m.contains(e.target) && !b.contains(e.target)) { m.hidden = true; b.setAttribute("aria-expanded", "false"); }
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    for (const [b, m] of MENUS) if (!m.hidden) { m.hidden = true; b.setAttribute("aria-expanded", "false"); b.focus(); }
-  });
-
   // ------------------------------------------------------------ sidebar: phone drawer and narrow mode
   const side = $("#side"), scrim = $("#scrim");
   function openDrawer() {
@@ -1204,16 +1277,6 @@
   $("#sideClose").addEventListener("click", () => { closeDrawer(); $("#menuBtn").focus(); });
   scrim.addEventListener("click", closeDrawer);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
-  const slimBtn = $("#slimBtn");
-  function setSlim(on) {
-    document.documentElement.classList.toggle("slim", on);
-    slimBtn.setAttribute("aria-pressed", String(on));
-    slimBtn.setAttribute("aria-label", on ? "Widen the menu" : "Narrow the menu");
-    slimBtn.title = on ? "Widen the menu" : "Narrow the menu";
-    try { localStorage.setItem("ww-side", on ? "slim" : "wide"); } catch (e) { /* private mode */ }
-  }
-  setSlim(document.documentElement.classList.contains("slim"));
-  slimBtn.addEventListener("click", () => setSlim(!document.documentElement.classList.contains("slim")));
 
   // ------------------------------------------------------------ overview extras
   const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1231,41 +1294,15 @@
     };
     requestAnimationFrame(step);
   }
-  // A small line of the last 24 hours under the sightings count.
-  function drawSpark(hours) {
-    const svg = $("#spark");
-    const now = Math.floor(Date.now() / 3600000) * 3600;
-    const map = new Map((hours || []).map((h) => [h.hour_ts, h.n]));
-    const ys = [];
-    for (let i = 23; i >= 0; i--) ys.push(map.get(now - i * 3600) || 0);
-    const max = Math.max(1, ...ys);
-    const pts = ys.map((v, i) => [(i / 23) * 100, 26 - (v / max) * 23]);
-    const line = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
-    const sig = line;
-    if (svg.dataset.sig === sig) return;
-    svg.dataset.sig = sig;
-    svg.innerHTML = '<defs><linearGradient id="sparkFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2EE6C5" stop-opacity=".28"/><stop offset="1" stop-color="#2EE6C5" stop-opacity="0"/></linearGradient></defs>'
-      + `<path class="area" d="${line} L100 28 L0 28 Z"/><path class="line" pathLength="400" d="${line}"/>`;
-  }
   function tickClock() {
     const d = new Date();
-    $("#clock").textContent = I.time(d, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    $("#wallClock").textContent = I.time(d, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     const h = d.getHours();
     const part = h < 5 ? "Late night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 21 ? "Good evening" : "Late evening";
-    const g = $("#greeting"), cams = Object.keys(state.cams).length;
-    const text = `${t(part)} · ${cams ? N("{n} camera live", "{n} cameras live", cams) : t("live on this computer")}`;
+    const g = $("#greeting"), text = t(part);
     if (g.textContent !== text) g.textContent = text;
   }
   tickClock(); setInterval(tickClock, 1000);
-
-  $("#askForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const q = $("#ask").value.trim();
-    showTab("search");
-    $("#q").value = q;
-    runSearch(q);
-    $("#q").focus();
-  });
 
   document.querySelectorAll("[data-layout]").forEach((b) => b.addEventListener("click", () => {
     const focus = b.dataset.layout === "focus";
@@ -1318,15 +1355,9 @@
       ME.user = name; ME.role = me.role || "admin";
       document.documentElement.dataset.role = ME.role;       // CSS hides every [data-admin] part from a user
       if (ME.role !== "admin") {
-        // The audit log is for admins, and Ask & metrics for supervisors and admins: take them out of the view list,
-        // the 1-9 keys and the Ctrl K list (the server refuses them too)
-        const gone = ME.role === "supervisor" ? ["audit"] : ["audit", "ask"];
-        for (const g of gone) { const at = TABS.indexOf(g); if (at >= 0) TABS.splice(at, 1); }
-        if (gone.includes("ask")) {
-          const key = document.querySelector("#tab-alerts kbd");
-          if (key) key.textContent = "9";
-        }
-        if (gone.includes(state.tab)) showTab("overview");
+        // the audit log is for admins: out of the view list, the number keys and the search (the server refuses it too)
+        TABS.splice(TABS.indexOf("audit"), 1);
+        if (state.tab === "audit") showTab("overview");
       }
       loadVideos();                                           // delete buttons depend on who is signed in
       $("#userName").textContent = `${name} (${t(ROLE_NAMES[ME.role] || ME.role)})`;
@@ -1365,12 +1396,12 @@
     camera: '<rect x="3" y="6" width="13" height="12" rx="2"/><circle cx="9.5" cy="12" r="2.5"/><path d="m16 10 5-3v10l-5-3"/>',
     out: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/>',
     run: '<path d="M7 5v14l11-7z"/>',
-    timeline: '<path d="M3 7h18M3 12h18M3 17h18"/><circle cx="8" cy="7" r="1.6"/><circle cx="15" cy="12" r="1.6"/>',
-    ask: '<path d="M4 5.5h16v10H9l-5 4v-14Z"/><path d="M8.5 10.5h7"/>',
+    saved: '<path d="M6 4h12v16l-6-4.5L6 20V4Z"/>',
     alerts: '<path d="M12 3 2.8 19.5h18.4L12 3Z"/><path d="M12 10v4.5M12 17.2v.1"/>',
+    colours: '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',
     audit: '<path d="M12 3 4.5 6v5.5c0 4.4 3.1 8.2 7.5 9.5 4.4-1.3 7.5-5.1 7.5-9.5V6L12 3Z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
   };
-  const VIEW_HINT = { overview: "Cameras and today", search: "Find anything", unusual: "Falls, running, bags", watch: "Rules that ping you", report: "Last 24 hours", follow: "One person's path", videos: "Upload and search", timeline: "R1: all recordings, zones", ask: "R2: CLIP search, metrics", alerts: "R3: zone alerts, PDF, hash", audit: "Who did what, and when" };
+  const VIEW_HINT = { overview: "Cameras and today", search: "Find anything", unusual: "Falls, running, bags", watch: "Rules that ping you", report: "Last 24 hours", follow: "One person's path", videos: "Upload and search", saved: "Moments you kept", alerts: "Drawn zones, evidence, PDF", audit: "Who did what, and when" };
   let palItems = [], palSel = 0;
   function palChoices(q) {
     const tx = q.trim(), lo = tx.toLowerCase();
@@ -1383,6 +1414,8 @@
     const cams = Object.values(state.cams).map((c) => ({ group: "Cameras", icon: "camera", label: t("Open {name}", { name: t(c.name) }), hint: t(c.is_file ? "Sample video" : "Live"), run: () => openCam(c.id) }));
     const acts = [
       ...(ME.role === "admin" || ME.role === "supervisor" ? [{ group: "Actions", icon: "run", label: t("Run the night report now"), hint: t("Night Report"), run: () => { showTab("report"); $("#runReport").click(); } }] : []),
+      { group: "Actions", icon: "overview", label: t("Wall mode"), hint: t("Only the cameras, full screen"), run: () => wallMode(true) },
+      ...window.WWPalette.names.map((p) => ({ group: "Colours", icon: "colours", label: t("{name} colours", { name: t(p[0].toUpperCase() + p.slice(1)) }), hint: "", run: () => A.setPalette(p) })),
       { group: "Actions", icon: "out", label: t("Sign out"), hint: t("Back to the login page"), run: () => { location.href = "/logout"; } },
     ];
     const match = (c) => !lo || c.label.toLowerCase().includes(lo) || (c.hint || "").toLowerCase().includes(lo);
@@ -1413,12 +1446,12 @@
   }
   function palRun(i) { const c = palItems[i]; if (!c) return; pal.close(); c.run(); }
   function openPalette(prefill = "") {
-    closeMenus(); closeDrawer();
+    closeDrawer();
     palInput.value = prefill; palSel = 0; palRender();
     if (!pal.open) pal.showModal();
     palInput.focus();
   }
-  $("#cmdBtn").addEventListener("click", () => openPalette());
+  for (const id of ["#cmdBtn", "#homeSearch"]) $(id).addEventListener("click", () => openPalette());
   palInput.addEventListener("input", () => { palSel = 0; palRender(); });
   palInput.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown") { palSel = (palSel + 1) % Math.max(1, palItems.length); palMark(); e.preventDefault(); }
@@ -1460,7 +1493,7 @@
     showTab(location.hash.slice(1) || "overview", false);
     loadMe();
     await loadStatus();
-    renderCams();
+    if (!$("#cams").children.length) renderCams();
     loadOverview();
     loadFeed();
     runSearch("");
@@ -1468,7 +1501,7 @@
     setInterval(loadStatus, 5000);
     setInterval(loadOverview, 30000);
   }
-  // shared with the Phase 2 modules (static/r2.js)
-  window.WW = { api, el, toast, eventCard, openEvent, fmtWhen, t, N };
+  // shared with stage.js, motion.js, saved.js and r3.js
+  window.WW = { showTab, evTitle, actLabel, snapUrl, api, el, toast, eventCard, openEvent, fmtWhen, t, N };
   start();
 })();

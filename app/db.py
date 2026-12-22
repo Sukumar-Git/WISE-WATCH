@@ -56,6 +56,13 @@ CREATE INDEX IF NOT EXISTS idx_tracks_follow_first ON tracks(camera, object, fir
 CREATE INDEX IF NOT EXISTS idx_tracks_follow_last ON tracks(camera, object, last_ts);
 CREATE INDEX IF NOT EXISTS idx_tracks_obj_ts ON tracks(object, first_ts);
 
+CREATE TABLE IF NOT EXISTS saved (
+    event_id    INTEGER PRIMARY KEY,
+    note        TEXT DEFAULT '',
+    who         TEXT,
+    saved_ts    REAL
+);
+
 CREATE TABLE IF NOT EXISTS stats (
     camera      TEXT NOT NULL,
     minute      REAL NOT NULL,
@@ -320,18 +327,19 @@ class Database:
         """Delete this source's sightings, tracks, minute stats and alerts older than cutoff_ts.
         Returns the snapshot files (paths under the snapshots folder) that are no longer needed."""
         snaps = {r["snapshot"] for r in self.query(
-            "SELECT snapshot FROM events WHERE source=? AND ts < ? AND snapshot IS NOT NULL", (source, cutoff_ts))}
+            "SELECT snapshot FROM events WHERE source=? AND ts < ? AND snapshot IS NOT NULL", (source, cutoff_ts))}      # saved ones are put back by `keep`
         snaps |= {r["snapshot"] for r in self.query(
             "SELECT snapshot FROM tracks WHERE source=? AND first_ts < ? AND snapshot IS NOT NULL", (source, cutoff_ts))}
         with self._lock:
             c = self.conn
-            old = "SELECT id FROM events WHERE source=? AND ts < ?"
+            # what somebody saved stays until they remove it
+            old = "SELECT id FROM events WHERE source=? AND ts < ? AND id NOT IN (SELECT event_id FROM saved)"
             c.execute(f"DELETE FROM alerts WHERE event_id IN ({old})", (source, cutoff_ts))
             try:  # the picture-embedding table only exists once phase 2 has started
                 c.execute(f"DELETE FROM clip_embeds WHERE event_id IN ({old})", (source, cutoff_ts))
             except sqlite3.OperationalError:
                 pass
-            c.execute("DELETE FROM events WHERE source=? AND ts < ?", (source, cutoff_ts))
+            c.execute("DELETE FROM events WHERE source=? AND ts < ? AND id NOT IN (SELECT event_id FROM saved)", (source, cutoff_ts))
             c.execute("DELETE FROM tracks WHERE source=? AND first_ts < ?", (source, cutoff_ts))
             c.execute("DELETE FROM stats WHERE source=? AND minute < ?", (source, cutoff_ts))
             c.commit()

@@ -15,8 +15,8 @@ from pathlib import Path
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 PAGES = ["index.html", "login.html"]
-SCRIPTS = ["app.js", "access.js", "onboarding.js", "r2.js", "r3.js", "r3/source.js", "r1/exporter.js",
-           "r1/r1.js", "r1/timeline.js", "r1/search.js", "r1/indexer.js", "boot.js"]
+SCRIPTS = ["app.js", "stage.js", "motion.js", "saved.js", "home.js", "login.js", "liquid.js", "access.js", "onboarding.js", "r3.js", "r3/source.js", "r1/exporter.js",
+           "r1/search.js", "r1/indexer.js", "boot.js"]
 ATTRS = ("placeholder", "aria-label", "title", "alt")
 SKIP_TAGS = {"script", "style", "svg", "kbd", "code", "pre", "noscript"}
 SKIP = {"WiseWatch", "admin"}            # the product name and a placeholder that the script replaces

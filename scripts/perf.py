@@ -7,7 +7,7 @@
 Both ways WiseWatch indexes a recording are timed, with the same code the app uses:
 - server:  app/pipeline.py CameraWorker (YOLO11 + ByteTrack + colours, plates, tags, snapshots, SQLite),
            which is what "Your videos" runs after an upload
-- browser: static/r1/indexer.js buildIndex (YOLO11n in ONNX Runtime Web), which is what "Timeline" runs
+- browser: static/r1/indexer.js buildIndex (YOLO11n in ONNX Runtime Web), the detector that Alerts & reports also uses
 
 The test video is made once from the sample clips, looped to the asked length, and kept in data/perf/.
 Model loading is timed separately: it happens once per start, not once per video.
@@ -127,12 +127,15 @@ class _Files(http.server.SimpleHTTPRequestHandler):
         super().do_GET()
 
 
+SILENT = ("--mute-audio", "--disable-speech-synthesis-api")     # a test browser never beeps or speaks alerts out loud
+
+
 def launch_browser(p, args=()):
     """An installed Chrome or Edge first (nothing to download), then Playwright's Chromium."""
     last = None
     for channel in BROWSERS:
         try:
-            return p.chromium.launch(channel=channel, args=list(args))
+            return p.chromium.launch(channel=channel, args=[*SILENT, *args])
         except Exception as exc:
             last = exc
     raise RuntimeError("No browser found. Install Chrome or Edge, or run: python -m playwright install chromium") from last

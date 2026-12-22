@@ -1,0 +1,163 @@
+/* WiseWatch pages. Every page except the start page: its title on the left, an open workspace on the right, and the
+   live camera small in the corner. home.css has the start page, the menu, the settings and the sign-in page. */
+.cam.main img { view-transition-name: ww-main; }
+html.stage .foot { display: none; }
+html.stage .cam :is(.cam-live, .cam-bar) { display: none; }
+body.wallmode .cam :is(.cam-live, .cam-bar) { display: flex !important; }
+
+/* ============================================================ every other page */
+html.stage .topbar .pill:not(.bad) { display: none !important; }
+@media (min-width: 901px) {
+  html.stage .topbar { justify-content: space-between; }
+  html.stage body:not([data-view="overview"]) .layout { grid-template-columns: minmax(0, 1fr); padding: 0 28px 70px; }
+  html.stage body:not([data-view="overview"]) .col-side { display: none; }
+  html.stage .panel:not(.panel-overview):not([hidden]) {
+    display: grid; grid-template-columns: clamp(230px, 21vw, 300px) minmax(0, 1fr); grid-template-rows: repeat(16, auto) 1fr;
+    column-gap: clamp(28px, 4vw, 64px); padding: 22px 0 0; border: 0; border-radius: 0; background: none;
+  }
+  html.stage .panel:not(.panel-overview) > * { grid-column: 2; min-width: 0; }
+  html.stage .panel:not(.panel-overview) > .panel-head { grid-column: 1; grid-row: 1 / -1; align-self: start; position: sticky; top: calc(var(--top-h) + 22px); display: grid; justify-items: start; gap: 18px; margin: 0; }
+  html.stage .panel-head h2 { font-size: clamp(30px, calc(2.6vw / var(--z)), 42px); line-height: 1.04; letter-spacing: 0; }
+  html.stage .panel-head .lead { font-size: 14.5px; margin-top: 14px; }
+  /* the live camera, small, always there */
+  html.stage body:not([data-view="overview"]):not(.wallmode) #stageWall { position: fixed; z-index: 28; left: 28px; bottom: 24px; width: clamp(220px, 20vw, 284px); padding: 0; border: 0; border-radius: 20px; overflow: hidden; background: #070B16; box-shadow: var(--shadow-lg); animation: none; }
+  html.stage body:not([data-view="overview"]):not(.wallmode) #stageWall :is(.wall-head, .cam:not(.main), .cam-bar) { display: none; }
+  html.stage body:not([data-view="overview"]):not(.wallmode) .cams { display: block; }
+  html.stage body:not([data-view="overview"]):not(.wallmode) .cam.main { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 20px; transform: none; cursor: pointer; }
+}
+@media (min-width: 901px) and (max-height: 700px) { html.stage body:not([data-view="overview"]):not(.wallmode) #stageWall { display: none; } }
+@media (max-width: 900px) {
+  html.stage body:not([data-view="overview"]):not(.wallmode) #stageWall { display: none; }
+  html.stage .panel:not(.panel-overview) { padding: 10px 0 0; border: 0; background: none; }
+  html.stage .panel-head h2 { font-size: 32px; letter-spacing: 0; line-height: 1.05; }
+}
+
+/* a wall of pictures: the photo is the card, the words sit on it, the newest is the biggest */
+html.stage .grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; grid-auto-flow: dense; }
+html.stage .card { position: relative; aspect-ratio: 1; border: 0; border-radius: 20px; background: #070B16; box-shadow: none; }
+html.stage .grid .card:first-child:not(:last-child) { grid-column: span 2; grid-row: span 2; }
+html.stage .card .thumb { position: absolute; inset: 0; aspect-ratio: auto; }
+html.stage .card .card-body { position: absolute; inset: auto 0 0; gap: 2px; padding: 54px 16px 14px; background: linear-gradient(transparent, rgba(5, 9, 22, .88) 58%); }
+html.stage .card :is(.card-title, .card-sub, .card-time, .also, .also b, .with) { color: #fff; }
+html.stage .card :is(.card-time, .card-sub) { opacity: .92; }
+html.stage .grid .card:first-child:not(:last-child) .card-title { font-size: 24px; letter-spacing: 0; }
+html.stage .card .cdot { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .75); }
+html.stage .card .play { top: 9px; right: 9px; bottom: auto; }
+html.stage .card:has(.badge) .play { display: none; }
+html.stage .card:is(.sev-red, .sev-amber) { outline: 3px solid var(--red); outline-offset: -3px; }
+html.stage .card.sev-amber { outline-color: var(--amber); }
+html.stage .card:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+html.stage .skeleton { aspect-ratio: 1; border-radius: 20px; }
+html.stage .hop { width: 220px; }
+
+/* fields and lists: open, no boxes inside boxes */
+html.stage .search { border: 0; border-radius: 22px; padding: 9px 9px 9px 60px; background: var(--panel); box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 14%, transparent), 0 20px 44px -20px color-mix(in srgb, var(--ink) 34%, transparent); }
+html.stage .search:focus-within { box-shadow: 0 0 0 3px var(--accent); }
+html.stage .search input { height: 50px; font-size: 19px; }
+html.stage .search .search-icon { left: 22px; width: 22px; height: 22px; }
+html.stage .search .btn { min-height: 50px; padding: 0 24px; border-radius: 15px; }
+html.stage .examples { margin-top: 16px; }
+html.stage .ex { border-color: transparent; background: var(--panel-3); }
+html.stage :is(.row-item, .rank li) { padding: 14px 0; border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0; background: none; }
+html.stage .row-item:is(.sev-high, .sev-medium) .row-title { color: var(--red); }
+html.stage .row-item.sev-medium .row-title { color: var(--warn-ink); }
+html.stage .list { gap: 0; }
+html.stage .row-item .row-thumb { width: 112px; height: 72px; border-radius: 14px; }
+html.stage .row-item.click:hover { transform: none; } html.stage .row-item.click:hover .row-title { text-decoration: underline; text-underline-offset: 3px; }
+html.stage .results-head { margin-top: 34px; }
+html.stage .panel:not(.panel-overview) .results-head h3 { font: 650 21px/1.2 var(--font); letter-spacing: 0; }
+html.stage .phone-card { border: 0; border-radius: 22px; }
+/* night report: the numbers big and bare, the chart across the page */
+html.stage .rep-stats { gap: 8px 48px; display: flex; flex-wrap: wrap; }
+html.stage .rep-stats .kpi { padding: 0; background: none; border-radius: 0; }
+html.stage .rep-stats dd, html.stage .rep-stats .stat-text { font-size: clamp(34px, calc(3.6vw / var(--z)), 58px) !important; letter-spacing: 0; }
+html.stage .chart-card { padding: 0; border: 0; background: none; }
+html.stage .bars { height: 260px; }
+html.stage .person { border-color: transparent; border-radius: 16px; }
+html.stage .drop { min-height: 340px; border: 2px dashed var(--line-3); border-radius: 28px; background: var(--panel); }
+html.stage .drop-title { font: 650 26px/1.2 var(--font); letter-spacing: 0; }
+html.stage :is(.r1-card, .p2-card) { border: 0; border-radius: 24px; background: var(--panel); padding: 18px; }
+html.stage .r1-stage { border-radius: 16px; }
+html.stage .r1-grid { grid-template-columns: minmax(0, 1.5fr) minmax(270px, 1fr); }
+@media (max-width: 1240px) { html.stage .r1-grid { grid-template-columns: minmax(0, 1fr); } }
+html.stage .modal { border: 0; border-radius: 28px; }
+@media (max-width: 640px) {
+  html.stage .grid { grid-template-columns: 1fr 1fr; }
+  html.stage .search { padding: 8px; } html.stage .search .search-icon { left: 20px; top: 22px; }
+  html.stage .bars { height: 200px; }
+}
+
+/* the notice: bottom right, where no page has its buttons */
+.island {
+  position: fixed; z-index: 46; right: 24px; bottom: 24px; width: min(400px, calc(100vw / var(--z) - 24px)); height: 78px; padding: 0; border: 0;
+  background: var(--p-hero); color: #fff; text-align: left; cursor: default; pointer-events: none;
+  clip-path: inset(78px 0 0 60% round 30px); visibility: hidden; transition: clip-path .5s var(--spring-ui), visibility .5s;
+}
+.island.open { visibility: visible; clip-path: inset(0 0 0 round 30px); pointer-events: auto; cursor: pointer; }
+.is-now { position: absolute; transition: opacity .2s, transform .5s var(--spring-ui); }
+.is-now { inset: 0; display: flex; align-items: center; gap: 13px; padding: 10px 22px 10px 11px; opacity: 0; transform: scale(.84); }
+.island.open .is-now { opacity: 1; transform: none; transition-delay: .06s; } .island.open .is-now img { width: 82px; height: 58px; flex: none; object-fit: cover; border-radius: 20px; } .is-now img[hidden] { display: none; }
+.is-now img[hidden] + .is-text { padding-left: 14px; }
+.is-text { display: grid; gap: 2px; min-width: 0; } .is-text b { font-size: 15.5px; font-weight: 650; letter-spacing: 0; } .is-text small { font-size: 13px; color: inherit; } .is-text :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.island[data-sev="red"].open { background: #B5121F; } .island[data-sev="red"] small { color: #FFE1E1; }
+.island[data-sev="amber"].open { background: #8A4300; } .island[data-sev="amber"] small { color: #FFE9CC; }
+.island:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--p-glow); }
+
+/* windows and pictures */
+.modal[open] { animation: none; } .modal::backdrop { background: rgba(5, 9, 22, .6); backdrop-filter: none; transition: opacity .3s; }
+.modal[data-closing]::backdrop { opacity: 0; } @starting-style { .modal[open]::backdrop { opacity: 0; } }
+@media (min-width: 901px) {
+  html.stage body:not([data-view="overview"]):not(.wallmode) #stageWall { cursor: grab; touch-action: none; transition: box-shadow .25s; }
+  html.stage body:not([data-view="overview"]):not(.wallmode) #stageWall .cam { cursor: inherit; }
+  html.stage #stageWall.held { cursor: grabbing; box-shadow: 0 34px 70px -16px rgba(5, 9, 22, .6); }
+}
+
+/* saved moments */
+.saved-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 26px; }
+.saved { display: grid; grid-template-columns: minmax(200px, 340px) minmax(0, 1fr); gap: 26px; }
+.saved-pic { padding: 0; border: 0; background: none; border-radius: 24px; cursor: pointer; transition: transform .5s var(--spring-press); } .saved-pic img { width: 100%; aspect-ratio: 16 / 11; object-fit: cover; border-radius: 24px; background: var(--panel-3); }
+.saved-text { display: flex; flex-direction: column; gap: 8px; } .saved-text strong { font: 650 24px/1.15 var(--font); letter-spacing: 0; }
+.saved-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; }
+.note-box { width: 100%; min-height: 78px; padding: 13px 16px; border: 1px solid var(--line-2); border-radius: 18px; background: var(--panel); color: var(--ink); font: inherit; font-size: 15px; resize: vertical; }
+.note-box:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; } .note-box::placeholder { color: var(--subtle); }
+.save-spot { flex: 1 0 100%; } .save-spot .btn { width: 100%; }
+@media (max-width: 640px) { .saved { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
+
+html[data-motion="reduce"] :is(.palette, .island, .is-now, .is-idle) { transition: opacity .15s !important; }
+html[data-motion="reduce"] .palette { transform: none; }
+html[data-contrast="high"] :is(.cmd, .island) { border: 2px solid #fff; }
+
+/* ============================================================ plain words instead of pills, space instead of lines */
+.cmd .cmd-key { display: none; }
+html.stage .ex { min-height: 32px; padding: 4px 0; border: 0; border-radius: 6px; background: none; color: var(--accent); font-size: 14.5px; font-weight: 550; }
+html.stage .ex:hover { background: none; text-decoration: underline; text-underline-offset: 4px; }
+html.stage .examples { gap: 4px 20px; } html.stage .examples-label { font-size: 14.5px; font-weight: 450; margin: 0; }
+html.stage .filters { gap: 4px 24px; margin-bottom: 26px; }
+html.stage .filter { height: 38px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink-2); font-size: 15px; font-weight: 550; transform: none; }
+html.stage .filter:hover { color: var(--accent); } html.stage .filter[aria-pressed="true"] { background: none; color: var(--accent); font-weight: 700; box-shadow: inset 0 -3px 0 var(--accent); border-radius: 0; }
+html.stage .filter .n { font-family: inherit; font-size: inherit; }
+html.stage .chip { height: auto; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 600; } html.stage .chips { gap: 4px 18px; }
+html.stage :is(.pill, .status) { height: auto; padding: 0; border: 0; background: none; font-size: 13.5px; font-weight: 550; }
+html.stage .card .tag.live { display: none; }
+html.stage :is(.row-item, .rank li) { border: 0; padding: 10px 0; } html.stage .list { gap: 8px; }
+html.stage .rank li::before { display: none; } html.stage .rank strong { font-family: var(--font); font-size: 17px; }
+.kpis .kpi + .kpi::before { display: none; } html.stage .kpis .kpi-wide { border-bottom: 0; }
+html.stage :is(.phone-card, .person) { border: 0; background: var(--panel); } html.stage .person[aria-pressed="true"] { background: var(--accent-soft); box-shadow: none; }
+html.stage :is(.r1-tools select, .r1-search input, .r1-search select, .r3-field input, .r3-url input) { height: 40px; border: 0; border-radius: 12px; background: var(--panel-3); }
+html.stage .r1-classes span { height: 34px; border: 0; padding: 0 12px; background: var(--panel-3); border-radius: 10px; font-size: 14px; } html.stage .r1-classes input:checked + span { background: var(--accent); color: var(--accent-ink); }
+html.stage .panel-overview .kpis, html.stage .side-card, html.stage .timeline { border: 0; }
+html.stage .tip-box { background: var(--panel); color: var(--ink-2); }
+
+/* ============================================================ depth, titles, charts */
+html.stage :is(.grid, .path) { perspective: 900px; }
+html.stage :is(.grid, .hop) .card { transition: rotate .6s var(--spring-ui), box-shadow .3s; }
+html.stage .card.lean { transition: rotate .12s ease-out, box-shadow .3s; z-index: 2; box-shadow: 0 26px 50px -18px color-mix(in srgb, var(--p-ink) 60%, transparent); }
+body.glide .panel:not([hidden]) .panel-head h2 { animation: title-in .75s var(--spring-ui) backwards; }
+body.glide .panel:not([hidden]) .panel-head .lead { animation: arrive .6s .09s var(--spring-ui) backwards; }
+@keyframes title-in { from { clip-path: inset(0 0 100% 0); transform: translateY(60%); } to { clip-path: inset(-10% -10% -10% 0); transform: none; } }
+.bar i { transition: opacity .2s, background .15s; }
+.bars:has(.bar:hover) .bar:not(:hover) i { opacity: .32; }
+html.stage .r1-chips { gap: 6px 22px; }
+body[data-view="alerts"]:not(.wallmode) #stageWall { display: none; }      /* this page has its own live picture */
+@media (max-width: 900px) { .island { right: 12px; bottom: 12px; } }
+.toasts { bottom: 112px; }

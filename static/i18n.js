@@ -16,9 +16,9 @@
   var root = document.documentElement;
 
   var LANGS = {
-    en: { native: "English", locale: undefined, speech: "en-IN" },
-    te: { native: "తెలుగు", locale: "te-IN", speech: "te-IN" },
-    hi: { native: "हिन्दी", locale: "hi-IN", speech: "hi-IN" },
+    en: { native: "English", locale: undefined },
+    te: { native: "తెలుగు", locale: "te-IN" },
+    hi: { native: "हिन्दी", locale: "hi-IN" },
   };
   var lang = LANGS[root.lang] ? root.lang : "en";
   var locale = LANGS[lang].locale;
@@ -210,9 +210,8 @@
 
   window.I18N = {
     examples: examples,
-    lang: lang, locale: locale, langs: LANGS, speechLang: LANGS[lang].speech,
+    lang: lang, locale: locale, langs: LANGS,
     t: t, tc: tc, n: n, num: num, colour: colour, time: time, date: date, server: server, apply: tree, setLang: setLang,
-    /** a voice-friendly language tag for the browser's speech engine */
     has: function (s) { return lookup(s) !== undefined; },
   };
   start();

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-type="software">
+<html lang="en" class="stage" data-type="software">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,9 +9,11 @@
   <meta name="page-type" content="software">
   <meta name="site-kind" content="software">
   <link rel="icon" href="/static/img/favicon.png" type="image/png">
-  <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css?v=theme5">
-  <link rel="stylesheet" href="/static/access.css?v=theme5">
+  <link rel="preload" href="/static/fonts/HankenGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css?v=font1">
+  <link rel="stylesheet" href="/static/access.css?v=font1">
+  <link rel="stylesheet" href="/static/stage.css?v=font1">
+  <link rel="stylesheet" href="/static/home.css?v=font1">
   <script src="/static/boot.js"></script>
 </head>
 <body>
@@ -29,8 +31,7 @@
       </button>
     </div>
 
-    <nav class="tabs" aria-label="Features" role="tablist" aria-orientation="vertical">
-      <p class="nav-label">Monitor</p>
+    <nav class="tabs" aria-label="Features" role="tablist">
       <button class="tab" role="tab" id="tab-overview" aria-controls="panel-overview" data-tab="overview" data-key="1">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>
         <span class="tab-text">Overview</span><kbd>1</kbd>
@@ -47,11 +48,12 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="3"/></svg>
         <span class="tab-text">Live Watch</span><span class="tab-badge" id="alertBadge" hidden>0</span><kbd>4</kbd>
       </button>
-      <p class="nav-label">Review</p>
       <button class="tab" role="tab" id="tab-report" aria-controls="panel-report" data-tab="report" data-key="5">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>
         <span class="tab-text">Night Report</span><kbd>5</kbd>
       </button>
+      <button class="more-btn" id="moreBtn" type="button" aria-expanded="false" aria-controls="morePop"><span id="moreText">More</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3.5 3.5-3.5"/></svg></button>
+      <div class="more-pop" id="morePop" role="presentation">
       <button class="tab" role="tab" id="tab-follow" aria-controls="panel-follow" data-tab="follow" data-key="6">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M7 17c5-1 3-8 10-10"/></svg>
         <span class="tab-text">Follow</span><kbd>6</kbd>
@@ -60,47 +62,26 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></svg>
         <span class="tab-text">Your videos</span><kbd>7</kbd>
       </button>
-      <p class="nav-label">Investigate</p>
-      <button class="tab" role="tab" id="tab-timeline" aria-controls="panel-timeline" data-tab="timeline" data-key="8">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18"/><circle cx="8" cy="7" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="11" cy="17" r="1.6"/></svg>
-        <span class="tab-text">Timeline</span><kbd>8</kbd>
+      <button class="tab" role="tab" id="tab-saved" aria-controls="panel-saved" data-tab="saved" data-key="8">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4.5L6 20V4Z"/></svg>
+        <span class="tab-text">Saved</span><kbd>8</kbd>
       </button>
-      <button class="tab" role="tab" id="tab-ask" aria-controls="panel-ask" data-tab="ask" data-key="9" data-sup>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H9l-5 4v-14Z"/><path d="M8.5 10.5h7"/></svg>
-        <span class="tab-text">Ask &amp; metrics</span><kbd>9</kbd>
-      </button>
-      <button class="tab" role="tab" id="tab-alerts" aria-controls="panel-alerts" data-tab="alerts" data-key="0">
+      <button class="tab" role="tab" id="tab-alerts" aria-controls="panel-alerts" data-tab="alerts" data-key="9">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 19.5h18.4L12 3Z"/><path d="M12 10v4.5M12 17.2v.1"/></svg>
-        <span class="tab-text">Alerts &amp; reports</span><kbd>0</kbd>
+        <span class="tab-text">Alerts &amp; reports</span><kbd>9</kbd>
       </button>
       <button class="tab" role="tab" id="tab-audit" aria-controls="panel-audit" data-tab="audit" data-admin>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.4 3.1 8.2 7.5 9.5 4.4-1.3 7.5-5.1 7.5-9.5V6L12 3Z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>
         <span class="tab-text">Audit log</span>
       </button>
+      </div>
     </nav>
 
-    <div class="side-foot">
-      <div class="menu" data-admin>
-        <button class="side-btn" id="dataBtn" type="button" aria-expanded="false" aria-controls="dataMenu">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/></svg>
-          <span class="tab-text">Sample data</span>
-        </button>
-        <div class="menu-pop up" id="dataMenu" hidden>
-          <p class="menu-title">Sample history</p>
-          <p class="menu-text" id="dataText">Loading.</p>
-          <div class="menu-actions">
-            <button class="btn btn-sm" id="demoRebuild" type="button">Rebuild the week</button>
-            <button class="btn btn-ghost btn-sm" id="demoClear" type="button">Clear it</button>
-          </div>
-        </div>
-      </div>
-      <button class="side-btn" id="slimBtn" type="button" aria-pressed="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
-        <span class="tab-text">Narrow menu</span>
-      </button>
-    </div>
   </aside>
   <div class="scrim" id="scrim" hidden></div>
+
+  <!-- what just happened, in the bottom right corner (motion.js) -->
+  <button class="island" id="island" type="button" tabindex="-1" aria-hidden="true"><span class="is-idle"><i class="is-dot"></i><span id="islandIdle"></span></span><span class="is-now"><img id="islandPic" alt=""><span class="is-text"><b id="islandTitle"></b><small id="islandSub"></small></span></span></button>
 
   <!-- ============ app ============ -->
   <div class="shell">
@@ -108,96 +89,68 @@
       <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open the menu" aria-expanded="false" aria-controls="side">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
-      <div class="crumb">
-        <span class="crumb-app">WiseWatch</span>
-        <span class="crumb-sep" aria-hidden="true">/</span>
-        <span class="crumb-view" id="viewTitle">Overview</span>
-      </div>
-
-      <button class="cmd" id="cmdBtn" type="button" aria-haspopup="dialog" aria-controls="palette">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <span class="cmd-text">Search footage or jump to…</span>
-        <kbd class="cmd-key">Ctrl K</kbd>
-      </button>
-
+      <a class="brand top-brand" href="/#overview" data-go="overview" aria-label="WiseWatch overview">
+        <img class="mark" src="/static/img/wisewatch-mark-sm.png" width="36" height="19" alt="" decoding="async">
+        <span class="brand-name">WiseWatch</span>
+      </a>
       <div class="top-right">
-        <span class="pill" id="pillModel" title="Object detection"><span class="dot"></span><span class="pill-text">Starting</span></span>
-        <span class="pill" id="pillPlates" title="Number plate reading"><span class="dot"></span><span class="pill-text">Plates</span></span>
-        <span class="pill" id="pillPhone" title="WhatsApp alerts"><span class="dot"></span><span class="pill-text">Alerts</span></span>
-        <span class="clock" id="clock" aria-hidden="true">--:--</span>
-        <div class="menu" id="prefsHost"></div>
-        <div class="menu">
-          <button class="user" id="userBtn" type="button" aria-expanded="false" aria-controls="userMenu" aria-label="Account">
-            <span class="avatar" id="userAvatar" aria-hidden="true">A</span>
-          </button>
-          <div class="menu-pop" id="userMenu" hidden>
-            <p class="menu-title">Signed in as <span id="userName">admin</span></p>
-            <p class="menu-text" id="userText">Your login lives in the .env file.</p>
-            <div class="menu-actions">
-              <button class="btn btn-sm" id="tourBtn" type="button">Replay the tour</button>
-              <a class="btn btn-sm" id="logoutBtn" href="/logout">Sign out</a>
-            </div>
-          </div>
-        </div>
+        <button class="cmd" id="cmdBtn" type="button" aria-haspopup="dialog" aria-controls="palette">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span class="cmd-text">Search</span>
+          <kbd class="cmd-key">Ctrl K</kbd>
+        </button>
+        <button class="set-btn" id="userBtn" type="button" aria-haspopup="dialog" aria-controls="settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>
+          <span>Settings</span>
+        </button>
       </div>
     </header>
 
     <div class="banner" id="banner" role="alert" hidden></div>
 
     <main id="main" class="layout">
+      <div class="hero-bg" id="heroBg" aria-hidden="true"></div>
+      <!-- the live cameras: the whole Overview, and a small picture on every other page (stage.css) -->
+      <div class="wall" id="stageWall">
+        <div class="wall-head">
+          <h2 class="h3">Cameras</h2>
+          <div class="wall-tools">
+            <button type="button" class="btn btn-sm" id="wallBtn" title="Only the cameras, full screen. Good for a second screen.">Wall mode</button>
+          </div>
+        </div>
+        <div class="cams" id="cams" aria-label="Live cameras"></div>
+        <div class="wall-ticker">
+          <span class="wall-clock" id="wallClock" aria-hidden="true"></span>
+          <span class="wall-last" id="wallLast"></span>
+          <button type="button" class="btn" id="wallExit">Leave wall mode</button>
+        </div>
+      </div>
+
       <div class="col-main">
 
         <!-- OVERVIEW -->
         <section class="panel panel-overview" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
-          <div class="ov-head" data-enter>
-            <div>
-              <p class="eyebrow"><span class="rec" aria-hidden="true"></span><span id="greeting">Live on this computer</span></p>
-              <h1 id="heroTitle">Every camera, searchable in plain words.</h1>
-            </div>
-            <form class="ask" id="askForm" role="search">
-              <label class="sr-only" for="ask">Ask your cameras</label>
-              <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-              <input id="ask" type="search" autocomplete="off" spellcheck="false" placeholder="Try: white car in the parking">
-              <button class="btn btn-primary" type="submit">Search</button>
-            </form>
+          <div class="ov-head">
+            <h1 id="heroTitle"><span id="greeting">Good morning</span> <span class="home-state" id="homeState">All quiet</span></h1>
+            <p class="home-last"><span id="homeLast"></span> <button class="home-show" id="homeShow" type="button" hidden>Show me</button></p>
+            <button class="home-search" id="homeSearch" type="button" aria-haspopup="dialog" aria-controls="palette">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+              <span class="hs-text">Search your cameras</span>
+            </button>
           </div>
-
-          <div class="kpis" role="group" aria-label="Last 24 hours" data-enter>
+          <div class="kpis" role="group" aria-label="Last 24 hours">
             <div class="kpi" data-go="search" tabindex="0" role="link" title="Sightings in the last 24 hours. Open search.">
               <dl class="kpi-dl"><dt>Sightings, 24 h</dt><dd id="statEvents">0</dd></dl>
-              <svg class="spark" id="spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"></svg>
             </div>
-            <div class="kpi amber" data-go="unusual" tabindex="0" role="link" title="Unusual moments. Open the Unusual view.">
-              <dl class="kpi-dl"><dt>Unusual</dt><dd id="statUnusual">0</dd></dl><span class="kpi-sub">running, falls, bags, loitering</span>
+            <div class="kpi" data-go="unusual" tabindex="0" role="link" title="Unusual moments. Open the Unusual view.">
+              <dl class="kpi-dl"><dt>Unusual</dt><dd id="statUnusual">0</dd></dl>
             </div>
-            <div class="kpi red" data-go="watch" tabindex="0" role="link" title="Alerts sent. Open Live Watch.">
-              <dl class="kpi-dl"><dt>Alerts sent</dt><dd id="statAlerts">0</dd></dl><span class="kpi-sub">from your watches</span>
+            <div class="kpi" data-go="watch" tabindex="0" role="link" title="Alerts sent. Open Live Watch.">
+              <dl class="kpi-dl"><dt>Alerts sent</dt><dd id="statAlerts">0</dd></dl>
             </div>
-            <div class="kpi blue" data-go="search" tabindex="0" role="link" title="Number plates read. Open search.">
-              <dl class="kpi-dl"><dt>Plates read</dt><dd id="statPlates">0</dd></dl><span class="kpi-sub">Indian format</span>
+            <div class="kpi" data-go="search" tabindex="0" role="link" title="Number plates read. Open search.">
+              <dl class="kpi-dl"><dt>Plates read</dt><dd id="statPlates">0</dd></dl>
             </div>
-          </div>
-
-          <div class="wall" data-enter>
-            <div class="wall-head">
-              <h2 class="h3">Cameras</h2>
-              <div class="seg" role="group" aria-label="Camera layout">
-                <button type="button" class="seg-btn" data-layout="grid" aria-pressed="true">Grid</button>
-                <button type="button" class="seg-btn" data-layout="focus" aria-pressed="false">Focus</button>
-              </div>
-            </div>
-            <div class="cams" id="cams" aria-label="Live cameras"></div>
-          </div>
-
-          <div class="wall" id="ovVideos">
-            <div class="wall-head">
-              <div>
-                <h2 class="h3">Your videos</h2>
-                <p class="muted">Add a recording and WiseWatch makes it searchable. You can delete your own videos any time.</p>
-              </div>
-              <button type="button" class="btn btn-sm btn-primary" id="ovAddVideo">Add a video</button>
-            </div>
-            <ul class="list" id="ovVideoList"></ul>
           </div>
 
           <div class="timeline">
@@ -206,11 +159,12 @@
               <span class="legend"><span><i class="lg-g"></i>Sightings</span><span><i class="lg-a"></i>Warning</span><span><i class="lg-r"></i>Alert</span></span>
             </div>
             <div class="tl-body">
-              <div class="tl-bars" id="tlBars" role="img" aria-label="Sightings per hour over the last 24 hours"></div>
+              <div class="tl-bars" id="tlBars" role="group" aria-label="Sightings per hour over the last 24 hours"></div>
               <div class="tl-marks" id="tlMarks"></div>
               <div class="tl-axis" id="tlAxis" aria-hidden="true"></div>
             </div>
           </div>
+
         </section>
 
         <!-- SEARCH -->
@@ -367,113 +321,13 @@
           <ul class="list" id="videoList"></ul>
           <p class="tip-box" data-i18n-html="videos.tip">For the demo: film a friend running past, or leaving a bag on a bench and walking away, then add it here. The Unusual view will flag it. To see the running check straight away, add <code>courtyard_3x_speed_running_test.mp4</code> from the samples folder: it is the courtyard clip played three times faster.</p>
         </section>
-        <!-- TIMELINE (R1) -->
-        <section class="panel" id="panel-timeline" role="tabpanel" aria-labelledby="tab-timeline" hidden>
-          <div class="panel-head row">
-            <div>
-              <h2>Every recording on one timeline</h2>
-              <p class="lead">Load 3 or more recordings. WiseWatch finds every object in your browser, saves the index on this computer, and lets you search by object, time, a zone you draw and how long it stayed.</p>
-            </div>
-            <div class="r1-chips">
-              <span class="pill" id="r1Model"><span class="dot"></span><span class="pill-text">Model not loaded</span></span>
-              <span class="pill" id="r1Store"><span class="dot ok"></span><span class="pill-text">Saved indexes: 0</span></span>
-            </div>
+        <!-- SAVED -->
+        <section class="panel" id="panel-saved" role="tabpanel" aria-labelledby="tab-saved" hidden>
+          <div class="panel-head">
+            <h2>Moments worth keeping</h2>
+            <p class="lead">Save a sighting with a note for the next shift, the owner or the police. Saved moments are kept until you remove them, even after the old footage is cleared.</p>
           </div>
-          <div class="r1-grid">
-            <div class="r1-card r1-player">
-              <div class="r1-head">
-                <h3 id="r1Title">No recording picked</h3>
-                <div class="r1-tools">
-                  <button class="btn btn-sm" id="r1ZoneDraw" type="button" title="Click points on the video, double-click to finish">Draw zone</button>
-                  <button class="btn btn-sm" id="r1ZoneAll" type="button">Use zone on all</button>
-                  <button class="btn btn-sm btn-ghost" id="r1ZoneClear" type="button">Clear zone</button>
-                  <label class="r1-toggle"><input type="checkbox" id="r1Boxes" checked> Boxes</label>
-                </div>
-              </div>
-              <div class="r1-stage" id="r1Stage">
-                <video id="r1Player" playsinline controls muted></video>
-                <canvas id="r1Overlay"></canvas>
-                <div class="r1-empty" id="r1Empty" data-i18n-html="r1.empty">Press <b>Load 3 samples</b> or add your own videos to build one timeline.</div>
-                <div class="r1-hint" id="r1ZoneHint" hidden>Click to add points. Double-click or press Enter to finish. Esc cancels.</div>
-              </div>
-            </div>
-            <div class="r1-card r1-search">
-              <h3>Search events</h3>
-              <form id="r1Form">
-                <p class="r1-label">Object</p>
-                <div class="r1-classes" id="r1Classes"></div>
-                <div class="r1-two">
-                  <label>From <input type="time" id="r1From" step="1"></label>
-                  <label>To <input type="time" id="r1To" step="1"></label>
-                </div>
-                <div class="r1-two">
-                  <label>Stayed at least (s) <input type="number" id="r1Dwell" min="0" step="1" value="0"></label>
-                  <label class="r1-toggle"><input type="checkbox" id="r1UseZone"> Only inside the zone</label>
-                </div>
-                <div class="r1-actions">
-                  <button class="btn btn-sm" type="button" id="r1Preset">Person in zone &gt; 10 s</button>
-                  <button class="btn btn-primary btn-sm" type="submit">Search all recordings</button>
-                </div>
-              </form>
-              <div class="results-head r1-res-head"><strong id="r1ResCount">No search yet</strong><span class="muted" id="r1ResTime"></span></div>
-              <ol class="r1-results" id="r1Results"></ol>
-            </div>
-          </div>
-          <div class="r1-card">
-            <div class="r1-head">
-              <h3>Unified timeline</h3>
-              <div class="r1-legend"><span><i class="ld person"></i>Person</span><span><i class="ld vehicle"></i>Vehicle</span><span><i class="ld other"></i>Other</span><span><i class="ld hit"></i>Search hit</span></div>
-            </div>
-            <canvas id="r1Timeline" height="200" aria-label="Timeline of all recordings with detection markers"></canvas>
-            <div class="r1-foot"><span id="r1Range">-</span><span class="muted">Click a lane to jump. Scroll to zoom, drag to move.</span></div>
-          </div>
-          <div class="r1-card">
-            <div class="r1-head">
-              <h3>Recordings</h3>
-              <div class="r1-tools">
-                <label class="muted">Check every
-                  <select id="r1Fps"><option value="1">1 s (fastest)</option><option value="2">0.5 s</option><option value="4" selected>0.25 s</option></select>
-                </label>
-                <label class="r1-toggle"><input type="checkbox" id="r1Keep" checked> Keep a copy in this browser</label>
-                <button class="btn btn-sm" id="r1Samples" type="button">Load 3 samples</button>
-                <label class="btn btn-sm btn-primary r1-file">Add videos<input type="file" id="r1Files" accept="video/*" multiple hidden></label>
-              </div>
-            </div>
-            <ul class="r1-recs" id="r1Recs"></ul>
-          </div>
-        </section>
-
-        <!-- ASK + METRICS (R2) -->
-        <section class="panel" id="panel-ask" role="tabpanel" aria-labelledby="tab-ask" hidden>
-          <div class="panel-head row">
-            <div>
-              <h2>Ask in words, and see how well it works</h2>
-              <p class="lead">Every tracked object's picture is turned into a CLIP embedding. Your sentence is turned into one too, and the closest pictures come first. You can ask in English, Telugu or Hindi. Below are the measured accuracy, speed and re-identification results.</p>
-            </div>
-            <span class="pill" id="p2Clip"><span class="dot"></span><span class="pill-text">CLIP: checking</span></span>
-          </div>
-          <form class="search" id="p2Form" role="search">
-            <label class="sr-only" for="p2q">Describe what you are looking for</label>
-            <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-            <input id="p2q" type="search" autocomplete="off" spellcheck="false" placeholder="red bike near gate · గేటు దగ్గర ఎర్ర సైకిల్ · गेट के पास लाल साइकिल">
-            <button class="btn btn-primary" type="submit">Ask</button>
-          </form>
-          <div class="examples" id="p2Examples"><span class="examples-label">Try</span></div>
-          <div class="results-head"><h3 id="p2ResTitle">Results</h3><span class="muted" id="p2ResInfo"></span></div>
-          <p class="hint" id="p2Hint" hidden></p>
-          <div class="grid" id="p2Results" aria-live="polite"></div>
-
-          <div class="results-head"><h3>Metrics</h3><span class="muted" id="p2MetricsWhen"></span></div>
-          <div class="p2-metrics">
-            <div class="p2-card" id="p2Acc"></div>
-            <div class="p2-card" id="p2Speed"></div>
-            <div class="p2-card" id="p2Search"></div>
-          </div>
-
-          <div class="results-head"><h3>Same person across clips</h3><span class="muted" id="p2ReidInfo">Pick a person</span></div>
-          <p class="hint">Basic re-identification: WiseWatch compares the CLIP embedding of one person's picture with people seen on other cameras and in your own clips. It goes by look (clothes, shape, colours), not by face, so two people dressed alike can be mixed up.</p>
-          <div class="p2-people" id="p2People"></div>
-          <div class="grid" id="p2Reid"></div>
+          <ul class="saved-list" id="savedList"></ul>
         </section>
         <!-- ALERTS & REPORTS (R3) -->
         <section class="panel" id="panel-alerts" role="tabpanel" aria-labelledby="tab-alerts" hidden>
@@ -610,7 +464,7 @@
 
     <footer class="foot">
       <span>WiseWatch runs on this computer. Video never leaves it.</span>
-      <span>Press <kbd>Ctrl</kbd> <kbd>K</kbd> to search or jump anywhere. Inter typeface, SIL Open Font License. Sample clips: OpenCV and Intel IoT DevKit sample videos.</span>
+      <span>Press <kbd>Ctrl</kbd> <kbd>K</kbd> to search or jump anywhere. Hanken Grotesk and Anek typefaces, SIL Open Font License. Sample clips: OpenCV and Intel IoT DevKit sample videos.</span>
     </footer>
   </div>
 
@@ -647,6 +501,42 @@
     </div>
   </dialog>
 
+  <!-- every setting in one place; access.js fills #settingsBody -->
+  <dialog class="settings" id="settings" aria-labelledby="setTitle">
+    <div class="set-in">
+      <div class="set-head">
+        <h2 id="setTitle">Settings</h2>
+        <button class="icon-btn" id="setClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      </div>
+      <div id="settingsBody"></div>
+      <section class="set-block">
+        <h3>Your account</h3>
+        <div class="set-me"><span class="avatar" id="userAvatar" aria-hidden="true">A</span><strong id="userName">admin</strong></div>
+        <p class="muted" id="userText">Your login lives in the .env file.</p>
+        <div class="menu-actions">
+          <button class="btn btn-sm" id="tourBtn" type="button">Replay the tour</button>
+          <a class="btn btn-sm" id="logoutBtn" href="/logout">Sign out</a>
+        </div>
+      </section>
+      <section class="set-block">
+        <h3>System</h3>
+        <div class="set-pills">
+          <span class="pill" id="pillModel" title="Object detection"><span class="dot"></span><span class="pill-text">Starting</span></span>
+          <span class="pill" id="pillPlates" title="Number plate reading"><span class="dot"></span><span class="pill-text">Plates</span></span>
+          <span class="pill" id="pillPhone" title="WhatsApp alerts"><span class="dot"></span><span class="pill-text">Alerts</span></span>
+        </div>
+      </section>
+      <section class="set-block" data-admin>
+        <h3>Sample history</h3>
+        <p class="muted" id="dataText">Loading.</p>
+        <div class="menu-actions">
+          <button class="btn btn-sm" id="demoRebuild" type="button">Rebuild the week</button>
+          <button class="btn btn-sm" id="demoClear" type="button">Clear it</button>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
   <dialog class="palette" id="palette" aria-label="Search footage or jump to a view">
     <div class="pal-in">
       <div class="pal-field">
@@ -654,6 +544,7 @@
         <input id="palInput" type="text" autocomplete="off" spellcheck="false" placeholder="Type what to find, or where to go" aria-controls="palList" aria-autocomplete="list" role="combobox" aria-expanded="true">
         <kbd>Esc</kbd>
       </div>
+      <div class="pal-shots" id="palShots" hidden></div>
       <ul class="pal-list" id="palList" role="listbox" aria-label="Choices"></ul>
       <p class="pal-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>1</kbd>–<kbd>7</kbd> switch views anywhere</span></p>
     </div>
@@ -663,9 +554,14 @@
 
   <script src="/static/i18n/te.js"></script>
   <script src="/static/i18n/hi.js"></script>
-  <script src="/static/i18n.js"></script>
-  <script src="/static/access.js"></script>
+  <script src="/static/i18n.js?v=quiet1"></script>
+  <script src="/static/access.js?v=quiet1"></script>
   <script src="/static/app.js"></script>
+  <script src="/static/flow.js"></script>
+  <script src="/static/stage.js"></script>
+  <script src="/static/motion.js"></script>
+  <script src="/static/saved.js"></script>
+  <script src="/static/home.js?v=font1"></script>
   <script src="/static/onboarding.js"></script>
 </body>
 </html>
