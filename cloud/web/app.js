@@ -86,8 +86,10 @@ function when(iso) {
   return h("time", { datetime: iso, title: full.format(d) }, near);
 }
 const state = (ok, yes = "Online", no = "Offline") => h("span", { class: "state " + (ok ? "ok" : "bad") }, ok ? yes : no);
+/* on a phone the headings are gone, so every cell carries its own */
+const named = (heads, rows) => { for (const r of rows) [...r.cells].forEach((c, i) => { if (i && heads[i]) c.dataset.label = heads[i]; }); return rows; };
 const table = (heads, rows, empty) => rows.length
-  ? h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, heads.map((t) => h("th", { scope: "col" }, t)))), h("tbody", {}, rows)))
+  ? h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, heads.map((t) => h("th", { scope: "col" }, t)))), h("tbody", {}, named(heads, rows))))
   : h("p", { class: "empty" }, empty);
 const row = (...cells) => h("tr", {}, cells.map((c) => h("td", {}, c)));
 
@@ -106,7 +108,52 @@ function secret(title, help, lines) {
 }
 
 /* ---------- signed out ---------- */
-function card(...kids) { return h("section", { class: "card narrow" }, h("div", { class: "brand" }, h("img", { src: "/mark.png", alt: "", width: 28, height: 28 }), h("span", {}, "WiseWatch")), kids); }
+/* the liquid card is made once and kept: only what is on its open side changes */
+const lens = (cls, x, y, px, py) => h("div", { class: "lens " + cls, "data-x": x, "data-y": y, "data-px": px, "data-py": py, "aria-hidden": "true" }, h("span", {}, h("b")));
+let shell = null, liquid = null;
+
+function card(...kids) {
+  if (!shell) {
+    const NS = "http://www.w3.org/2000/svg", wall = document.createElementNS(NS, "svg");
+    wall.setAttribute("class", "lq-wall");
+    wall.setAttribute("preserveAspectRatio", "none");
+    wall.setAttribute("aria-hidden", "true");
+    wall.append(document.createElementNS(NS, "path"));
+    shell = h("div", { class: "lq" }, wall,
+      lens("lens-far", 0.045, 1, -0.2, 0.2), lens("lens-big", 0.435, 0.755, 0.8, 0.262), lens("lens-low", 0.965, 0.985, 0.97, 1),
+      h("div", { class: "lq-words lq-hello" },
+        h("div", { class: "brand" }, h("img", { src: "/mark.png", alt: "", width: 36, height: 19 }), h("span", {}, "WiseWatch")),
+        h("p", { class: "login-line" }, "Every site you watch, on one page"),
+        h("p", { class: "login-sub" }, "Alerts come here. Video never leaves the site.")),
+      h("div", { class: "lq-words lq-lost", "aria-hidden": "true" }, h("p", { class: "login-line" }, "A new link gets you back in")),
+      h("section", { class: "lq-open lq-in" }, h("div", { class: "login-box" })),
+      h("section", { class: "lq-open lq-help" }, h("div", { class: "login-box" }, h("h2", {}, "Forgot your password?"),
+        h("p", {}, "Ask your company's owner for a new link. It lets you choose a new password."),
+        h("button", { type: "button", class: "btn primary", onclick: () => turn("in", ".lq-link") }, "Back to sign in"))));
+    // the cameras look away while a password is typed
+    shell.addEventListener("focusin", (e) => liquid && liquid.shut(e.target.type === "password"));
+    shell.addEventListener("focusout", () => liquid && liquid.shut(false));
+  }
+  shell.querySelector(".lq-in .login-box").replaceChildren(...kids);
+  return shell;
+}
+
+/* show the card, or turn it to its other side; focus: what to focus there */
+function turn(side, focus) {
+  liquid = liquid || WWLiquid.mount(shell);
+  shell.querySelector(".lq-in").inert = side !== "in";
+  shell.querySelector(".lq-help").inert = side !== "help";
+  liquid.side(side);
+  if (focus) shell.querySelector(focus).focus({ preventScroll: true });
+}
+
+function showCard(page) {
+  document.body.className = "login-page";
+  delete document.body.dataset.view;
+  $("top").hidden = true;
+  $("view").replaceChildren(page);
+  turn("in");
+}
 
 function loginView() {
   return card(h("h1", {}, "Sign in"), form([
@@ -116,7 +163,7 @@ function loginView() {
   ], "Sign in", async (v) => {
     await api("/login", "POST", { email: v.email, password: v.password, remember: v.remember === "on" });
     await start();
-  }), h("p", { class: "muted" }, "Forgot your password? Ask your company's owner for a new link."));
+  }), h("button", { type: "button", class: "lq-link", onclick: () => turn("help", ".lq-help .btn") }, "Forgot your password?"));
 }
 
 async function inviteView(token) {
@@ -153,21 +200,30 @@ function chart(hours) {
       table(["Hour from", "Sightings"], hours.map((x) => row(full.format(new Date(x.hour)), x.sightings.toLocaleString())), "")));
 }
 
+/* one sentence that says if anything needs you, then the numbers behind it */
+const hero = (first, second, ...kids) => h("section", { class: "hero" }, h("h1", {}, h("span", {}, first), " ", h("span", {}, second)), kids);
+const count = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
 async function overview() {
   const o = await api("/overview");
   if (!o.sites.length) {
-    return [h("h1", {}, "Overview"), h("section", { class: "card" }, h("h2", {}, "Connect your first site"),
+    return [hero("Welcome.", "Connect your first site.",
       h("p", {}, "A site is one place with a WiseWatch computer, such as a shop or a campus gate. "
         + (me.role === "owner" ? "Add it here, and you get a key to paste into that computer." : "Ask an owner of your company to add one.")),
-      me.role === "owner" && h("a", { class: "btn primary", href: "#sites" }, "Add a site"))];
+      me.role === "owner" && h("a", { class: "btn", href: "#sites" }, "Add a site"))];
   }
-  const tile = (n, label, href) => h("a", { class: "tile", href }, h("strong", {}, n.toLocaleString()), h("span", {}, label));
-  const down = o.sites.filter((s) => !s.online).length;
-  return [h("h1", {}, "Overview"),
-    h("div", { class: "tiles" }, tile(o.open_alerts, "alerts nobody has seen yet", "#alerts"), tile(o.alerts_last_day, "alerts in 24 hours", "#alerts"),
-      tile(down, down === 1 ? "site offline" : "sites offline", "#sites")),
+  const figure = (n, label, href) => h("a", { href }, h("strong", {}, n), label);
+  const up = o.sites.filter((s) => s.online), down = o.sites.length - up.length;
+  const working = up.reduce((n, s) => n + s.cameras_online, 0), cameras = o.sites.reduce((n, s) => n + s.cameras, 0);
+  const offline = `${count(down, "site is", "sites are")} offline.`;
+  const [first, second] = o.open_alerts ? [count(o.open_alerts, "alert", "alerts"), down ? `not seen yet. ${offline}` : "nobody has seen yet."]
+    : down ? [offline, "No alerts are waiting."] : ["All quiet.", "Every site is reporting."];
+  return [hero(first, second,
+    o.open_alerts > 0 && h("a", { class: "btn", href: "#alerts" }, "See the alerts"),
+    h("div", { class: "figures" }, figure(o.alerts_last_day.toLocaleString(), "alerts in 24 hours", "#alerts"),
+      figure(`${up.length} of ${o.sites.length}`, "sites online", "#sites"), figure(`${working} of ${cameras}`, "cameras working", "#sites"))),
     h("section", { class: "card" }, h("h2", {}, "Sites"), table(["Site", "Status", "Cameras working", "Unseen alerts", "Last report"],
-      o.sites.map((s) => row(s.name, state(s.online), `${s.online ? s.cameras_online : 0} of ${s.cameras}`, s.open_alerts.toLocaleString(), when(s.last_seen_at))), "")),
+      o.sites.map((s) => row(h("b", {}, s.name), state(s.online), `${s.online ? s.cameras_online : 0} of ${s.cameras}`, s.open_alerts.toLocaleString(), when(s.last_seen_at))), "")),
     chart(o.hours)];
 }
 
@@ -176,7 +232,7 @@ const filters = { site: "", kind: "", open_only: "true" };
 
 async function alertsView() {
   const { sites } = await api("/sites");
-  const list = h("div");
+  const heads = ["Type", "What and where", "When", "Status"], list = h("div", { class: "list" });
   const mayAck = me.role !== "viewer";
   const query = (before) => new URLSearchParams(Object.entries({ ...filters, before: before || "" }).filter(([, v]) => v));
 
@@ -196,7 +252,7 @@ async function alertsView() {
     const mine = load.n = (load.n || 0) + 1;       // a slow old answer must not replace a newer one
     const page = await api("/alerts?" + query());
     if (mine !== load.n) return;
-    const t = table(["Type", "What and where", "When", "Status"], page.alerts.map(line),
+    const t = table(heads, page.alerts.map(line),
       filters.open_only ? "Nothing waiting. Every alert has been seen." : "No alerts match.");
     list.replaceChildren(t);
     let last = page.alerts.at(-1), more = page.more;
@@ -204,7 +260,7 @@ async function alertsView() {
       const b = action("Show older alerts", async () => {
         const next = await api("/alerts?" + query(last.id));
         if (mine !== load.n) return;
-        t.querySelector("tbody").append(...next.alerts.map(line));
+        t.querySelector("tbody").append(...named(heads, next.alerts.map(line)));
         last = next.alerts.at(-1) || last;
         if (!next.more) b.remove();
       });
@@ -296,20 +352,35 @@ const VIEWS = {
 };
 const allowed = () => Object.entries(VIEWS).filter(([, v]) => !v[2] || me.role === "owner");
 
+function show(name, nodes, quiet) {
+  const moved = document.body.dataset.view !== name;
+  document.body.classList.remove("login-page");
+  document.body.dataset.view = name;                   // the overview has the dark stage behind it
+  $("view").classList.toggle("enter", !quiet);         // no entrance when the page only refreshes itself
+  $("view").replaceChildren(...nodes);
+  if (moved) scrollTo(0, 0);
+}
+
+function menu(open) {
+  $("top").classList.toggle("open", open);
+  $("menu").setAttribute("aria-expanded", open);
+}
+
 async function draw(quiet = false) {
   const name = allowed().some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : "overview";
   const mine = ++drawing;
   $("top").hidden = false;
+  if (!quiet) menu(false);
   $("nav").replaceChildren(...allowed().map(([k, v]) => h("a", { href: "#" + k, "aria-current": k === name && "page" }, v[0])));
   try {
     const nodes = [await VIEWS[name][1]()].flat(2).filter(Boolean);
     if (mine !== drawing) return;                      // the person already went somewhere else
     document.title = `${VIEWS[name][0]} · WiseWatch Cloud`;
-    $("view").replaceChildren(...nodes);
+    show(name, nodes, quiet);
   } catch (e) {
     if (mine !== drawing) return;
     if (!quiet || e.status === 401) failed(e);
-    if (!quiet && me) $("view").replaceChildren(h("p", { class: "empty" }, e.message), action("Try again", () => draw()));
+    if (!quiet && me) show("", [h("p", { class: "empty" }, e.message), action("Try again", () => draw())]);
   }
 }
 
@@ -319,10 +390,9 @@ async function route() {
   const invite = location.hash.match(/^#invite=(.+)$/);
   if (invite || !me) {
     const mine = ++drawing;
-    $("top").hidden = true;
     document.title = "WiseWatch Cloud";
     const page = invite ? await inviteView(invite[1]) : loginView();
-    if (mine === drawing) $("view").replaceChildren(page);
+    if (mine === drawing) showCard(page);
     return;
   }
   await draw();
@@ -338,7 +408,7 @@ async function start() {
   catch (e) {
     me = null;
     if (e.status !== 401) {
-      $("view").replaceChildren(card(h("h1", {}, "Not reachable"), h("p", {}, e.message), action("Try again", start)));
+      showCard(card(h("h1", {}, "Not reachable"), h("p", {}, e.message), action("Try again", start)));
       return;
     }
   }
@@ -346,4 +416,15 @@ async function start() {
 }
 
 addEventListener("hashchange", route);
+addEventListener("scroll", () => document.body.classList.toggle("scrolled", scrollY > $("heroBg").offsetHeight - 70), { passive: true });
+$("menu").addEventListener("click", () => menu(!$("top").classList.contains("open")));
+document.addEventListener("click", (e) => { if (!$("top").contains(e.target)) menu(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("top").classList.contains("open")) { menu(false); $("menu").focus(); } });
+// the dark stage is always as tall as the words on it, however long they get
+new ResizeObserver(() => {
+  const words = $("view").querySelector(".hero");
+  $("heroBg").style.height = words ? `${Math.ceil(words.getBoundingClientRect().bottom + scrollY)}px` : "";
+}).observe($("view"));
+WWFlow.mount($("heroBg"));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => document.dispatchEvent(new Event("ww-theme")));
 start();
