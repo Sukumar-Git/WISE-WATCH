@@ -13,6 +13,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from . import gpu
+
 os.environ.setdefault("YOLO_OFFLINE", "1")  # never try to download anything at run time
 os.environ.setdefault("YOLO_VERBOSE", "False")
 
@@ -31,7 +33,7 @@ CPU_LADDER = [("medium", 640), ("small", 640)]
 def pick_device(wanted: str = "auto") -> str:
     """"auto" is the NVIDIA graphics card if there is one this computer can use, else the processor."""
     wanted = str(wanted).strip().lower()
-    if wanted == "cpu":
+    if wanted == "cpu" or gpu.lost():
         return "cpu"
     try:
         import torch
@@ -57,8 +59,10 @@ class Detector:
         # on a graphics card, 16-bit numbers are about as exact and much quicker
         self.speed = {} if device == "cpu" else {"quantize": 16}
         auto_size = str(image_size).lower() == "auto"
+        self._auto_size = auto_size
         choice = str(weights).lower()
-        if choice == "auto":
+        self._auto = choice == "auto"
+        if self._auto:
             weights, image_size = self._pick(None if auto_size else int(image_size), device, budget_ms)
         else:
             if choice in SIZES:
@@ -69,27 +73,38 @@ class Detector:
             raise FileNotFoundError(
                 f"Model weights not found at {weights}. Put your YOLO .pt file there "
                 f"or change model.weights in config.yaml.")
-        from ultralytics import YOLO  # imported here so the rest of the app loads fast
-
         try:  # stop Ultralytics from phoning home
             from ultralytics import settings as ul_settings
             ul_settings.update({"sync": False})
         except Exception:
             pass
 
-        log.info("Loading YOLO model from %s (once)", weights)
-        self.model = YOLO(str(weights))
-        self.names: dict[int, str] = {int(k): str(v).lower() for k, v in self.model.names.items()}
+        self._classes = classes
+        self._load(weights)
         self.confidence = confidence
         self.image_size = image_size
         self.device = device
-        self.keep = {i for i, n in self.names.items() if (not classes or n in classes)}
         self._lock = threading.Lock()
         # one warm-up run so the first real frame is not slow
         self.detect(np.zeros((image_size, image_size, 3), dtype=np.uint8))
+
+    def _load(self, weights: Path):
+        from ultralytics import YOLO
+        log.info("Loading YOLO model from %s", weights)
+        self.model = YOLO(str(weights))
+        self.names: dict[int, str] = {int(k): str(v).lower() for k, v in self.model.names.items()}
+        self.keep = {i for i, n in self.names.items() if (not self._classes or n in self._classes)}
         self.weights = weights
         # Ultralytics' own size letters (n, s, m), with WiseWatch's setting name beside them
         self.label = LABELS.get(weights.name, weights.stem)
+
+    def to_cpu(self):
+        """The graphics card failed (see gpu.py): carry on with the processor, on "auto" with the quickest model."""
+        small = MODEL_DIR / SIZES["small"]
+        self.device, self.speed = "cpu", {}
+        if self._auto_size:
+            self.image_size = 640
+        self._load(small if self._auto and small.exists() else self.weights)
 
     def _pick(self, image_size: int | None, device: str, budget_ms: float) -> tuple[Path, int]:
         """The most accurate (model, picture width) that this computer checks within budget_ms a frame."""
@@ -138,9 +153,9 @@ class Detector:
     def detect_many(self, frames: list[np.ndarray]) -> list:
         """The same for a few frames of one video in one go, which is much quicker per frame on a CPU."""
         with self._lock:
-            results = self.model.predict(frames, conf=self.confidence, imgsz=self.image_size,
-                                         device=self.device, verbose=False, **self.speed)
-        return [self._wanted(r.boxes.cpu().numpy()) for r in results]
+            found = gpu.run(self, lambda: [r.boxes.cpu().numpy() for r in self.model.predict(
+                frames, conf=self.confidence, imgsz=self.image_size, device=self.device, verbose=False, **self.speed)])
+        return [self._wanted(boxes) for boxes in found]
 
     def _wanted(self, boxes):
         """Only the kinds of things we keep, and only when the model is sure enough."""
