@@ -9,6 +9,8 @@ behind and loitering. You can type things like "red bike at the main gate" or
 a short report of each night.
 
 Everything runs on your computer. No account, no cloud, nothing is uploaded anywhere.
+(Only if you switch it on: [WiseWatch Cloud](cloud/README.md) shows the alerts of many sites on one page. Video and pictures
+still never leave the computer.)
 
 ---
 
@@ -88,10 +90,11 @@ secrets: it is in `.gitignore` and `.dockerignore`, so it is never committed or 
 | `WISEWATCH_HOST`, `WISEWATCH_PORT` | from `config.yaml` (`127.0.0.1`, `8000`) | Where the dashboard listens. With Docker, `WISEWATCH_PORT` is the port on your computer. |
 | `WISEWATCH_NO_BROWSER` | empty | `1` = do not open a browser on start. Set it in the shell, not in `.env`. |
 | `WISEWATCH_NO_CLIP` | empty | `1` = do not download or load CLIP (**Ask** is then off). Set it in the shell, not in `.env`. |
-| `WISEWATCH_PBKDF2_ROUNDS` | `150000` | How slow a password hash is. Leave it alone. |
+| `WISEWATCH_PBKDF2_ROUNDS` | `600000` | How slow a password hash is. Leave it alone. |
 | `WISEWATCH_CONFIG`, `WISEWATCH_ENV` | `config.yaml`, `.env` | Use another settings or secrets file. Set them in the shell. |
 | `CALLMEBOT_PHONE`, `CALLMEBOT_APIKEY` | empty | WhatsApp alerts. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Telegram alerts (backup). |
+| `WISEWATCH_CLOUD_URL`, `WISEWATCH_CLOUD_KEY` | empty | Report alerts to [WiseWatch Cloud](cloud/README.md). Both empty means nothing is sent. |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Behind a HTTPS proxy: the proxy address to trust (then the cookie is marked `Secure`). |
 
 ---
@@ -132,7 +135,7 @@ Watch the "Running" flags appear in the Unusual tab.
 
 ## Phase 2 (MC-2): R1 and R2
 
-Two new views in the menu, under **Phase 2**:
+Two new views in the menu, under **Investigate**:
 
 - **Timeline (R1, key 8):** press **Load 3 samples**. Each video is checked in your browser with
   YOLO11n (ONNX Runtime Web, WebGPU if your browser has it, otherwise WebAssembly). All three sit on
@@ -161,7 +164,7 @@ Python: use **3.12** (3.11 and 3.13 also work). Python 3.14 is too new for PyTor
 
 ## Phase 3 (MC-3): R3 Alerts and reports
 
-One more view under **Phase 2**: **Alerts & reports** (key **0**). It turns a live picture into evidence.
+One more view under **Investigate**: **Alerts & reports** (key **0**). It turns a live picture into evidence.
 
 - **Live source:** your **webcam**, an **RTSP camera**, a video address, or **Run the demo** (a sample video
   played like a live camera). Browsers cannot open `rtsp://` themselves, so run a small gateway
@@ -304,14 +307,15 @@ Your number and key stay in `.env` only. They are never written into the code.
 ## Change settings
 
 To switch the login off (only on a computer nobody else uses), set `login: false` under `app:`
-in `config.yaml`. `session_hours` and `remember_days` there set how long a sign-in lasts.
+in `config.yaml`. WiseWatch then refuses to start on an address other computers can reach. `session_hours` and `remember_days` there set how long a sign-in lasts.
 
 Open `config.yaml` with Notepad. Each line has a short note. The most useful ones:
 
 | Setting | What it does |
 |---|---|
-| `model: weights: auto` | `auto` uses the medium model, and the small one if your laptop is too slow for it (more cameras need a faster model). Use `large` for the most accurate (and slowest). |
-| `processing: fps: 4` | Frames checked per second on live cameras. Set `8` on a fast laptop to catch running better. |
+| `model: weights: auto` | Picks the most accurate YOLO26 model this computer runs live on all its cameras: it is timed at each start. `small`, `medium` or `large` always uses that one. |
+| `model: device: auto` | Uses an NVIDIA graphics card if there is one. Run `gpu-setup.bat` once to switch it on (Windows, about 3 GB). |
+| `processing: fps: auto` | Frames checked per second on live cameras: 8 with a graphics card and up to 3 cameras, else 4. 8 catches running better. |
 | `cameras:` | Point `source` at your own video file, a webcam (`0`) or an `rtsp://` camera link. |
 | `demo: enabled: true` | Set to `false` for real use, so the demo history is not shown. |
 | `storage: keep_days: 30` | Live sightings and pictures older than this are deleted each night. `0` keeps everything. |
@@ -319,13 +323,27 @@ Open `config.yaml` with Notepad. Each line has a short note. The most useful one
 
 Restart WiseWatch after a change.
 
+### Which AI model, and why
+
+Measured on an RTX 3050 laptop card (December 2026), confidence 0.35. F1 combines "found it" and "was right"; 1.0 is perfect.
+
+| Model | 200 photos labelled by people, 640 wide | 40 frames of the sample cameras | Time a frame |
+|---|---|---|---|
+| YOLO11s, 640 wide (before) | 0.865 | 0.934 | 16 ms |
+| **YOLO26m, 960 wide (now, with a card)** | **0.875** | **0.991** | **29 ms** |
+| YOLO26x, 960 wide (the biggest) | 0.867 | 0.997 | 71 ms |
+
+The camera frames were labelled by two bigger models that agreed (YOLO11x and YOLO26x), not by people, so that column flatters
+YOLO26x and is a guide only. A newer model is not always better: put its `.pt` file in `models/`, set `weights: models/<file>.pt`,
+and compare it on your own cameras before you keep it.
+
 ### Running 4 live cameras
 
 All cameras share one detection model, so the computer's speed is split between them.
 
 1. In `config.yaml`, add each camera under `cameras:` (a ready-made example is in the file).
    Use the `rtsp://` link from the camera. WiseWatch reads RTSP over TCP, which avoids smeared frames.
-2. Keep `processing: fps: 4` (or lower, `2`, on a slow laptop) and `model: weights: auto`.
+2. Keep `processing: fps: auto` (or set `2` on a slow laptop) and `model: weights: auto`.
    `auto` now works out how many cameras there are and picks a model that is quick enough for all of them.
 3. Set `demo: enabled: false` so the sample history does not fill the database.
 4. If the computer is still struggling, set `features: wider_object_list: false`, or `number_plates: false`.
@@ -347,7 +365,8 @@ WiseWatch runs the same way on a laptop and on a server. Before other people can
 2. **Turn the demo off:** `demo: enabled: false` in `config.yaml`, and point `cameras:` at your real cameras.
 3. **Put HTTPS in front** (Caddy, nginx or a cloud load balancer) and set `FORWARDED_ALLOW_IPS=` to the proxy's
    address. Behind HTTPS the sign-in cookie is marked `Secure`. Live pictures are a stream, so turn proxy
-   buffering off for `/api/cameras/` and for `/ws` (websocket upgrade).
+   buffering off for `/api/cameras/` and for `/ws` (websocket upgrade). Pass the `Host` header on, or set
+   `public_url` in `config.yaml` to your https address: requests that seem to come from another website are refused.
 4. **Start it:**
 
 ```
@@ -387,7 +406,7 @@ flowchart LR
   subgraph server["WiseWatch server (Python, FastAPI)"]
     GATE["Login gate<br/>roles, watermark, access log"]
     API["API and live WebSocket"]
-    PIPE["Camera workers<br/>YOLO11, ByteTrack, plates, tags"]
+    PIPE["Camera workers<br/>YOLO26, ByteTrack, plates, tags"]
     ASK["Ask in words (R2)<br/>CLIP, re-identification"]
     DB[("SQLite and<br/>snapshot pictures")]
   end
@@ -401,7 +420,7 @@ flowchart LR
   PIPE -- "new sightings" --> WATCH["Live Watch"] --> PHONE["WhatsApp or Telegram"]
 ```
 
-1. **YOLO11** (bundled in `models/`) finds people, vehicles, bags and animals in each frame.
+1. **YOLO26** (bundled in `models/`; the browser views use YOLO11n) finds people, vehicles, bags and animals in each frame.
 2. **ByteTrack** links the boxes into one steady ID per object and keeps its path.
 3. A small plate finder and reader read number plates on vehicles.
 4. A wider list of 4,585 everyday words (helmet, ladder, dog, jacket ...) tags each sighting.

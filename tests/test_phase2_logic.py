@@ -2,6 +2,7 @@
 
 ColourClip stands in for CLIP: a picture's "embedding" is its average colour and a sentence's is the colour it
 names. The ranking, filters, re-identification, scoring and API around it are the real code."""
+import hashlib
 import json
 import time
 from types import SimpleNamespace
@@ -259,7 +260,7 @@ def test_speed_history_keeps_the_last_ten(client):
 def test_clip_download_and_a_broken_file_are_reported(tmp_path):
     src = tmp_path / "server.bin"
     src.write_bytes(b"not a model")
-    c = phase2.Clip(path=tmp_path / "m" / "clip.ts", url=src.as_uri())
+    c = phase2.Clip(path=tmp_path / "m" / "clip.ts", url=src.as_uri(), sha256=hashlib.sha256(b"not a model").hexdigest())
     assert c.state == "missing"
     c._prepare()
     assert c.path.read_bytes() == b"not a model" and c.progress == 1

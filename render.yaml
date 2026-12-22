@@ -1,0 +1,16 @@
+# WiseWatch Cloud API on Render: New > Blueprint > pick this repository. Steps: cloud/README.md
+services:
+  - type: web
+    name: wisewatch-cloud-api
+    runtime: python
+    plan: free            # fine for trying it out; use a paid plan for a real customer (see cloud/README.md)
+    region: singapore     # the closest to India. It cannot be changed later. Pick the same area in Neon.
+    rootDir: cloud/api
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn cloud_api.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: DATABASE_URL   # Render asks for it: paste the connection string from Neon
+        sync: false

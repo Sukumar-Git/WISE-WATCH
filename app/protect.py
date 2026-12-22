@@ -26,7 +26,7 @@ import numpy as np
 
 KEEP_RECENT = 200          # entries kept in memory for the admin page
 MAX_LOG_BYTES = 2_000_000  # the log file is cut to its newest half when it grows past this
-ALWAYS_LOG = frozenset({"action", "login", "login_failed", "logout", "denied", "rate_limited"})   # never merged
+ALWAYS_LOG = frozenset({"action", "login", "login_failed", "logout", "denied"})   # never merged
 AUDIT_KINDS = ("action", "login", "login_failed", "logout", "denied", "rate_limited", "stream", "recording", "stream_refused")
 SAME_STREAM_SECONDS = 60   # reopening the same camera within this time is one log line, not many
 OVERLAY_CACHE = 16         # stamped overlays remembered (one per person, picture size and minute)
@@ -70,12 +70,13 @@ class Protection:
             pass
 
     def log(self, user: str | None, role: str | None, kind: str, target: str, ip: str = "", detail: str = ""):
-        """kind: 'stream' (live camera), 'recording' (saved video), 'stream_refused'; repeats are merged.
-        Critical actions (ALWAYS_LOG: action, login, login_failed, logout, denied, rate_limited) are each kept."""
+        """kind: 'stream' (live camera), 'recording' (saved video), 'stream_refused', 'rate_limited';
+        repeats are merged. Critical actions (ALWAYS_LOG: action, login, login_failed, logout, denied) are each kept."""
         if not self.audit:
             return
         now = time.time()
-        key = (user, kind, target)
+        # "slow down" answers are merged per address: a flood must not push the real entries out of the log
+        key = (ip, kind, target) if kind == "rate_limited" else (user, kind, target)
         with self._lock:
             if kind not in ALWAYS_LOG and now - self._last_logged.get(key, 0) < SAME_STREAM_SECONDS:
                 return
@@ -179,7 +180,7 @@ class Protection:
         thick = max(1, round(scale * 2))
         (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)
         # draw the text once on a small tile, rotate nothing (keeps it sharp), then repeat the tile over the picture
-        pad_x, pad_y = int(tw * 0.45), int(th * 5)          # wide gaps: the stamp is everywhere but hides little
+        pad_x, pad_y = int(tw * 0.6), int(th * 10)          # wide gaps: the stamp is everywhere but hides little
         tile = np.zeros((th + pad_y, tw + pad_x * 2), np.uint8)
         org = (pad_x, th + pad_y // 2)
         cv2.putText(tile, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, 255, thick + 2, cv2.LINE_AA)
@@ -199,8 +200,8 @@ class Protection:
         fill = big_fill > 0
         edge_only = (big_edge > 0) & ~fill
         mask = fill | edge_only                   # only these pixels are touched: the rest of the picture is not blended
-        # letters: 40% white. Their outline: 30% black, so the stamp reads on bright and dark parts of the picture alike
-        a = np.where(fill, 0.40, 0.30).astype(np.float32)[mask][:, None]
+        # letters: 26% white. Their outline: 16% black, so the stamp reads on bright and dark parts of the picture alike
+        a = np.where(fill, 0.26, 0.16).astype(np.float32)[mask][:, None]
         white = fill[mask][:, None].astype(np.float32)
         entry = (mask, 1.0 - a, 255.0 * a * white)   # out = picture * (1 - a) + white * a, on the masked pixels only
         with self._ov_lock:

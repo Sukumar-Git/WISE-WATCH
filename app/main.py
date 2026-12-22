@@ -15,29 +15,32 @@ import mimetypes
 import webbrowser
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 
 import re
 import secrets
 import shutil
 
+from fastapi import Path as PathParam
 from fastapi import Body, FastAPI, File, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
-from . import demo
+from . import cloud_sync, demo
 from .auth import Auth, LoginGate
 from .actions import LABELS as ACTION_LABELS
 from .config import ROOT, Camera, load_settings
 from .db import Database
 from .follow import follow as follow_path
-from .guard import Guard, RateLimiter
+from .guard import MAX_BODY, Guard, RateLimiter, SafetyHeaders
 from .notify import Notifier
 from .protect import AUDIT_KINDS, NO_COPY_HEADERS, Protection
 from .query import QueryParser, describe
 from .report import build_report, save_report
 from .search import search as run_search
+from .vehicle_colour import ColourJudge
 from .watch import LiveWatch
 from . import phase2
 from .lang import to_english
@@ -103,7 +106,9 @@ class State:
         self.protect: Protection | None = None   # watermark, access log and stream limit (app/protect.py)
         self.clip = None       # phase 2: CLIP for 'ask in words' and re-identification
         self.embedder = None
+        self.colours = None    # judges vehicle colours with CLIP's help
         self.acc_job: dict = {}
+        self.cloud = None      # reports alerts to WiseWatch Cloud, only if .env says so (app/cloud_sync.py)
 
 
 S = State()
@@ -134,8 +139,15 @@ def on_tags(event_id: int, tags: list[str]):
             S.watch.on_detail_added(event_id, "tags")
 
 
+def quiet_logs():
+    """httpx writes every address it opens to the log, and the WhatsApp key and Telegram token are part of those addresses."""
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
 def start_everything(settings=None, start_cameras: bool = True, detector=None):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(message)s", datefmt="%H:%M:%S")
+    quiet_logs()
     S.settings = s = settings or load_settings()
     S.auth = Auth(s)
     S.db = Database(s.db_path)
@@ -143,6 +155,7 @@ def start_everything(settings=None, start_cameras: bool = True, detector=None):
     if S.clip is None:
         S.clip = phase2.Clip()
     S.embedder = phase2.Embedder(S.db, S.clip, s.snapshot_dir)
+    S.colours = ColourJudge(S.clip, S.db, emit)
     zones = [z.name for c in s.cameras for z in c.zones]
 
     # 1. the model, loaded once
@@ -150,15 +163,18 @@ def start_everything(settings=None, start_cameras: bool = True, detector=None):
         S.detector = detector
     else:
         try:
-            from .detector import Detector
+            from .detector import Detector, pick_device
+            device = pick_device(s.get("model", "device", default="auto"))
+            # frames checked a second: 8 catches people running far better, but needs a graphics card
+            if str(s.get("processing", "fps", default="auto")).lower() == "auto":
+                s.raw.setdefault("processing", {})["fps"] = 8 if device != "cpu" and len(s.cameras) <= 3 else 4
             # All cameras share one model, so "auto" must pick one that is quick enough for ALL of them:
             # three quarters of each second, split between every frame the cameras check in that second.
             frames_a_second = max(1.0, float(s.get("processing", "fps", default=4)) * max(1, len(s.cameras)))
             budget = min(float(s.get("model", "auto_limit_ms", default=140)), 750.0 / frames_a_second)
             S.detector = Detector(
                 s.weights, confidence=float(s.get("model", "confidence", default=0.35)),
-                image_size=int(s.get("model", "image_size", default=640)),
-                device=str(s.get("model", "device", default="cpu")),
+                image_size=s.get("model", "image_size", default="auto"), device=device,
                 classes=s.get("model", "classes", default=[]) or None,
                 class_confidence=s.get("model", "class_confidence", default={}) or None,
                 budget_ms=budget)
@@ -187,8 +203,13 @@ def start_everything(settings=None, start_cameras: bool = True, detector=None):
     if s.get("demo", "enabled", default=True):
         tpl = demo.load_template()
         if tpl:
-            S.demo_info = demo.rebuild_demo(S.db, tpl)
-            S.demo_ts = time.time()
+            made = demo.still_fresh(S.db, tpl)
+            if made:
+                S.demo_ts = made
+            else:
+                S.demo_info = demo.rebuild_demo(S.db, tpl)
+                S.demo_ts = time.time()
+                demo.remember(S.db, tpl, S.demo_ts)
         else:
             log.info("No demo template found, starting without demo history")
     else:
@@ -208,7 +229,7 @@ def start_everything(settings=None, start_cameras: bool = True, detector=None):
             if cam.id in S.uploads:
                 continue  # an uploaded video was read once when it was added; it is not a live camera
             S.workers[cam.id] = CameraWorker(cam, s, S.db, S.detector, emit, realtime=True,
-                                             plates=S.plates, tagger=S.tagger).start()
+                                             plates=S.plates, tagger=S.tagger, colours=S.colours).start()
         threading.Thread(target=purge_old, name="purge", daemon=True).start()
 
     # 5. the nightly report
@@ -221,6 +242,22 @@ def start_everything(settings=None, start_cameras: bool = True, detector=None):
         S.scheduler.start()
     except Exception as exc:
         log.warning("Night Report schedule not started: %s", exc)
+
+    # 6. WiseWatch Cloud, only if .env has its address and key
+    if start_cameras:
+        S.cloud = cloud_sync.from_settings(s, S.db, _cloud_cameras)
+        if S.cloud:
+            S.cloud.start()
+
+
+def _cloud_cameras() -> list[dict]:
+    """Names and health only. A camera's address can hold its password, so it never leaves this computer."""
+    out = []
+    for c in S.settings.cameras:
+        if c.id not in S.uploads:
+            w = S.workers.get(c.id)
+            out.append({"id": c.id, "name": c.name, "online": w is not None and w.status == "running"})
+    return out
 
 
 def purge_old():
@@ -269,6 +306,8 @@ def make_report() -> dict:
 
 
 def stop_everything():
+    if S.cloud:
+        S.cloud.stop()
     if S.embedder:
         S.embedder.stop()
     for w in list(S.workers.values()) + [u for u in S.uploads.values() if u]:
@@ -298,7 +337,8 @@ async def lifespan(app: FastAPI):
     stop_everything()
 
 
-app = FastAPI(title="WiseWatch", lifespan=lifespan)
+# docs_url and friends: no public map of every address. Nobody uses those pages here.
+app = FastAPI(title="WiseWatch", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
 def _auth() -> Auth:
@@ -352,9 +392,26 @@ def _audit(user, role, kind, target, ip="", detail=""):
 
 # order matters: the one added first is the innermost. Guard (audit + 429) sits inside the login gate, so it knows who is asking.
 LIMITER = RateLimiter(_rate_limits)
-app.add_middleware(Guard, limiter=LIMITER, audit=_audit)
+
+
+def _max_upload() -> int:
+    return int(S.settings.get("uploads", "max_mb", default=800) if S.settings is not None else 800) * 1024 * 1024
+
+
+def _max_body(method: str, path: str) -> int:
+    """The biggest request each address may get. Checked while it arrives, so a too big one never fills the disk."""
+    if path == "/api/videos":
+        return _max_upload() + 100_000      # a little more for the form around the file
+    return R1_MAX_BYTES if path.startswith("/api/r1/index/") else MAX_BODY
+
+
+def _public_url() -> str:
+    return S.settings.get("app", "public_url", default="") if S.settings is not None else ""
+
+
+app.add_middleware(Guard, limiter=LIMITER, audit=_audit, max_body=_max_body)
 app.add_middleware(LoginGate, get_auth=_auth, login_page=STATIC / "login.html", live_camera=_live_camera,
-                   on_event=_audit)
+                   on_event=_audit, public_url=_public_url)
 
 
 class _SmartGzip:
@@ -382,6 +439,7 @@ class _SmartGzip:
 
 
 app.add_middleware(_SmartGzip)
+app.add_middleware(SafetyHeaders)
 
 
 def _decorate(ev: dict) -> dict:
@@ -401,7 +459,7 @@ def _decorate(ev: dict) -> dict:
 # ---------------------------------------------------------------- pages
 @app.get("/")
 def index():
-    return FileResponse(STATIC / "index.html")
+    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})     # an old page must not outlive an update
 
 
 # ---------------------------------------------------------------- status
@@ -545,11 +603,12 @@ async def camera_stream(cam_id: str, request: Request):
         prot.log(user, role, "stream_refused", cam_id, ip, f"more than {prot.max_streams} live streams open")
         raise HTTPException(429, "Too many live pictures are open for this login. Close one and try again.")
     prot.log(user, role, "stream", cam_id, ip)
+    signed_in = request.scope.get("ww_alive", lambda: True)
 
     async def frames():
         last = None
         try:
-            while True:
+            while signed_in():      # ends when this person signs out or their login runs out
                 w.viewed_ts = time.time()  # tells the camera that somebody is watching
                 jpg = w.latest_jpeg
                 if jpg is not None and jpg is not last:
@@ -590,6 +649,13 @@ def audit_log(limit: int = Query(100, ge=1, le=1000), kind: str | None = Query(N
     return {"entries": rows, "kinds": sorted(AUDIT_KINDS), "count": len(rows)}
 
 
+def _plain_cell(value) -> str:
+    """Excel runs a cell that starts with one of these as a formula, and anybody can type one as a username at the
+    sign-in page. A quote in front makes it plain text."""
+    text = str(value if value is not None else "")
+    return "'" + text if text.startswith(("=", "+", "-", "@", "\t", "\r")) else text
+
+
 @app.get("/api/audit.csv")
 def audit_csv(limit: int = Query(1000, ge=1, le=5000)):
     """The same log as a spreadsheet file (admins only)."""
@@ -599,13 +665,16 @@ def audit_csv(limit: int = Query(1000, ge=1, le=5000)):
     w = csv.writer(out)
     w.writerow(["time", "user", "role", "action", "target", "address", "detail"])
     for r in _protect().audit_rows(limit):
-        w.writerow([time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(r.get("ts", 0))), r.get("user"), r.get("role"),
-                    r.get("kind"), r.get("target"), r.get("ip"), r.get("detail")])
+        w.writerow([_plain_cell(v) for v in (time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(r.get("ts", 0))), r.get("user"), r.get("role"),
+                    r.get("kind"), r.get("target"), r.get("ip"), r.get("detail"))])
     return Response(out.getvalue(), media_type="text/csv",
                     headers={"Content-Disposition": 'attachment; filename="wisewatch-audit-log.csv"', "Cache-Control": "no-store"})
 
 
 # ---------------------------------------------------------------- events + search
+RowId = Annotated[int, PathParam(ge=0, le=2**63 - 1)]     # what the database can hold: a longer number is a 422, not a crash
+
+
 @app.get("/api/events")
 def events(limit: int = Query(40, ge=1, le=500), camera: str | None = None, source: str | None = None):
     where, params = [], []
@@ -618,7 +687,7 @@ def events(limit: int = Query(40, ge=1, le=500), camera: str | None = None, sour
 
 
 @app.get("/api/events/{event_id}")
-def one_event(event_id: int):
+def one_event(event_id: RowId):
     ev = S.db.event(event_id)
     if not ev:
         raise HTTPException(404, "That sighting no longer exists.")
@@ -699,7 +768,7 @@ def search(q: str = Query("", max_length=300), limit: int = Query(60, ge=1, le=3
 
 
 @app.get("/api/parse")
-def parse(q: str = ""):
+def parse(q: str = Query("", max_length=300)):
     rule = S.parser.parse(q)
     return {"rule": rule, "understood": describe(rule)}
 
@@ -742,7 +811,7 @@ def _watch_for(request: Request, watch_id: int) -> dict:
 
 
 @app.patch("/api/watches/{watch_id}")
-def toggle_watch(watch_id: int, request: Request, body: dict = Body(...)):
+def toggle_watch(watch_id: RowId, request: Request, body: dict = Body(...)):
     _watch_for(request, watch_id)
     active = body.get("active", True)
     if not isinstance(active, bool):
@@ -752,7 +821,7 @@ def toggle_watch(watch_id: int, request: Request, body: dict = Body(...)):
 
 
 @app.delete("/api/watches/{watch_id}")
-def delete_watch(watch_id: int, request: Request):
+def delete_watch(watch_id: RowId, request: Request):
     _watch_for(request, watch_id)
     S.db.delete_watch(watch_id)
     return {"ok": True}
@@ -808,7 +877,7 @@ def report_list():
 
 # ---------------------------------------------------------------- follow
 @app.get("/api/follow/{event_id}")
-def follow(event_id: int):
+def follow(event_id: RowId):
     try:
         res = follow_path(S.db, S.settings, event_id, S.camera_names)
     except LookupError as exc:
@@ -870,6 +939,22 @@ def _follow_examples(limit: int) -> list[dict]:
 # ---------------------------------------------------------------- your own videos
 UPLOAD_DIR = ROOT / "data" / "uploads"
 VIDEO_TYPES = (".mp4", ".avi", ".mov", ".mkv", ".webm", ".m4v")
+KEEP_FREE = 1024 ** 3       # bytes of disk always left alone, so uploads can never stop the cameras or the database
+MAX_READING = 5             # uploaded videos read at the same moment
+
+
+def _is_video(head: bytes) -> bool:
+    """Looks at the file itself, not its name. The video library also opens playlists, and those can point it at
+    other files or addresses, so only real video files get that far: MP4 and MOV, AVI, MKV and WebM."""
+    return (head[4:8] in (b"ftyp", b"moov", b"mdat", b"wide", b"free", b"skip", b"pnot")
+            or (head[:4] == b"RIFF" and head[8:11] == b"AVI") or head[:4] == b"\x1a\x45\xdf\xa3")
+
+
+def _need_space(size: int = 0):
+    folder = S.settings.db_path.parent if S.settings is not None else ROOT
+    folder.mkdir(parents=True, exist_ok=True)
+    if shutil.disk_usage(folder).free < size + KEEP_FREE:
+        raise HTTPException(507, "The disk of the WiseWatch computer is almost full. Delete some videos first.")
 
 
 def _uploads_file() -> Path:
@@ -915,6 +1000,9 @@ def _upload_info(cam_id: str) -> dict:
             "progress": 1.0 if state == "done" else (w.progress or 0.0), "error": w.error if w else None}
 
 
+_uploading: set[str] = set()
+
+
 @app.post("/api/videos")
 async def upload_video(request: Request, file: UploadFile = File(...)):
     """Add your own recording. WiseWatch reads it once, as fast as it can, and makes it searchable."""
@@ -924,12 +1012,27 @@ async def upload_video(request: Request, file: UploadFile = File(...)):
     ext = Path(name).suffix.lower()
     if ext not in VIDEO_TYPES:
         raise HTTPException(400, "Please choose a video file (mp4, avi, mov, mkv or webm).")
+    _need_space(getattr(file, "size", 0) or 0)
+    if sum(1 for w in S.uploads.values() if w and w.status not in ("finished", "error", "stopped")) + len(_uploading) >= MAX_READING:
+        raise HTTPException(429, "Other videos are still being read. Wait until one is done, then add this one.")
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    n = 1 + max([int(m.group(1)) for c in S.uploads if (m := re.fullmatch(r"up(\d+)", c))] + [0])
+    n = 1 + max([int(m.group(1)) for c in [*S.uploads, *_uploading] if (m := re.fullmatch(r"up(\d+)", c))] + [0])
     cam_id = f"up{n}"
+    _uploading.add(cam_id)      # taken from now on, so a second upload at the same moment gets the next number
+    try:
+        return await _receive_video(request, file, cam_id, name, ext)
+    finally:
+        _uploading.discard(cam_id)
+
+
+async def _receive_video(request: Request, file: UploadFile, cam_id: str, name: str, ext: str):
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(name).stem)[:40] or "video"
+    head = await file.read(16)
+    await file.seek(0)
+    if not _is_video(head):
+        raise HTTPException(400, "This file could not be opened as a video. Try an mp4 file.")
     dest = UPLOAD_DIR / f"{cam_id}_{safe}{ext}"
-    size, limit = 0, int(S.settings.get("uploads", "max_mb", default=800)) * 1024 * 1024
+    size, limit = 0, _max_upload()
     with dest.open("wb") as out:
         while chunk := await file.read(1024 * 1024):
             size += len(chunk)
@@ -952,7 +1055,7 @@ async def upload_video(request: Request, file: UploadFile = File(...)):
     _save_uploads()
     from .pipeline import CameraWorker
     w = CameraWorker(cam, S.settings, S.db, S.detector, emit, realtime=False, source_tag="upload",
-                     start_time=time.time() - duration, loop=False, plates=S.plates, tagger=S.tagger,
+                     start_time=time.time() - duration, loop=False, plates=S.plates, tagger=S.tagger, colours=S.colours,
                      fps=float(S.settings.get("processing", "upload_fps", default=8)))
     S.uploads[cam_id] = w.start()
     return _upload_info(cam_id) | {"seconds": round(duration, 1)}
@@ -1001,6 +1104,7 @@ def demo_rebuild():
     out = demo.rebuild_demo(S.db, tpl)
     _numbers["v"] = None
     S.demo_ts = time.time()
+    demo.remember(S.db, tpl, S.demo_ts)
     if S.embedder and S.clip and S.clip.ready:
         S.embedder.tidy()
     return out
@@ -1026,8 +1130,12 @@ async def ws(socket: WebSocket):
     else:
         S.hub.clients.add(q)
     try:
+        signed_in = socket.scope.get("ww_alive", lambda: True)
         while True:
             msg = await q.get()
+            if not signed_in():         # signed out, or the login ran out: no more news for this one
+                await socket.close(1008)
+                break
             await socket.send_text(msg)
     except (WebSocketDisconnect, RuntimeError):
         pass
@@ -1038,6 +1146,7 @@ async def ws(socket: WebSocket):
 
 # ---------------------------------------------------------------- phase 2 (MC-2): R1 timeline, R2 ask + metrics
 R1_KEY = re.compile(r"[A-Za-z0-9_.:@+-]{1,160}")   # what the browser names an index: file name, size and date
+R1_MAX_BYTES = 200 * 1024 * 1024
 R1_SAMPLES = {"courtyard.mp4", "courtyard_3x_speed_running_test.mp4", "main_gate.mp4"}
 
 
@@ -1070,16 +1179,26 @@ def r1_get(key: str):
 async def r1_put(key: str, request: Request):
     if not R1_KEY.fullmatch(key):
         raise HTTPException(400, "That is not a valid index name")
-    data = await request.body()
-    if len(data) > 200 * 1024 * 1024:
-        raise HTTPException(413, "Index too big")
+    who = request.scope.get("ww_user")
+    if S.db is not None:
+        exists, owner = phase2.r1_owner(S.db, key)
+        if exists and not _may_change(request, owner):
+            raise HTTPException(403, "Somebody else saved this index. Only they, a supervisor or an admin can replace it.")
+        _need_space()
+    parts, size = [], 0
+    async for chunk in request.stream():      # stop as soon as it is too big, instead of filling the memory first
+        size += len(chunk)
+        if size > R1_MAX_BYTES:
+            raise HTTPException(413, "Index too big")
+        parts.append(chunk)
+    data = b"".join(parts)
     try:
         meta = json.loads(data)
     except ValueError:
         raise HTTPException(400, "Not a detection index")
-    if meta.get("key") != key or "t" not in meta:
+    if not isinstance(meta, dict) or meta.get("key") != key or "t" not in meta:
         raise HTTPException(400, "Not a detection index")
-    phase2.r1_put(S.db, key, str(meta.get("name", ""))[:200], str(meta.get("model", ""))[:60], data)
+    phase2.r1_put(S.db, key, str(meta.get("name", ""))[:200], str(meta.get("model", ""))[:60], data, who)
     return {"ok": True, "key": key}
 
 
@@ -1158,7 +1277,7 @@ def p2_metrics():
 def p2_accuracy_run():
     if S.acc_job.get("running"):
         return {"started": False, "job": S.acc_job}
-    files = [f for f in (ROOT / "models" / n for n in ("yolo11n.pt", "yolo11s.pt", "yolo11m.pt")) if f.exists()]
+    files = [f for f in (ROOT / "models" / n for n in ("yolo11n.pt", "yolo26n.pt", "yolo26s.pt", "yolo26m.pt")) if f.exists()]
     S.acc_job = {"running": True, "model": "", "progress": 0.0, "error": ""}
 
     def work():
@@ -1177,12 +1296,15 @@ def p2_accuracy_run():
 
 @app.post("/api/p2/speed")
 def p2_speed(body: dict = Body(...)):
+    def small(v):       # saved and shown to others later: only a number, yes/no or a short text
+        return v if v is None or isinstance(v, (bool, int, float)) else str(v)[:200]
+    given = body.get("runs", [])
     runs = []
-    for r in body.get("runs", [])[:4]:
-        if r.get("backend") not in ("webgpu", "wasm"):
+    for r in given[:4] if isinstance(given, list) else []:
+        if not isinstance(r, dict) or r.get("backend") not in ("webgpu", "wasm"):
             continue
-        runs.append({k: r.get(k) for k in ("backend", "available", "fps", "frames", "seconds", "video", "note", "adapter")})
-    rec = {"when": time.time(), "browser": str(body.get("browser", ""))[:300], "threads": body.get("threads"), "runs": runs}
+        runs.append({k: small(r.get(k)) for k in ("backend", "available", "fps", "frames", "seconds", "video", "note", "adapter")})
+    rec = {"when": time.time(), "browser": str(body.get("browser", ""))[:300], "threads": small(body.get("threads")), "runs": runs}
     m = phase2.load_metrics()
     hist = ([rec] + m.get("speed_history", []))[:10]
     phase2.save_metrics({"speed": rec, "speed_history": hist})
@@ -1218,12 +1340,22 @@ class _RevalidatingFiles(StaticFiles):
         return resp
 
 
+class _PrivatePictures(StaticFiles):
+    """Pictures from the cameras: the browser of the person signed in may keep them, a proxy or CDN in between may not
+    (it would hand them to people who are not signed in)."""
+
+    def file_response(self, *args, **kwargs):
+        resp = super().file_response(*args, **kwargs)
+        resp.headers["Cache-Control"] = "private, max-age=3600"
+        return resp
+
+
 def _mount():
     mimetypes.add_type("text/javascript", ".mjs")
     mimetypes.add_type("application/wasm", ".wasm")
     s = load_settings()
     s.snapshot_dir.mkdir(parents=True, exist_ok=True)
-    app.mount("/snapshots", StaticFiles(directory=str(s.snapshot_dir)), name="snapshots")
+    app.mount("/snapshots", _PrivatePictures(directory=str(s.snapshot_dir)), name="snapshots")
     app.mount("/static", _RevalidatingFiles(directory=str(STATIC)), name="static")
 
 
@@ -1250,6 +1382,11 @@ def run():
         print("\n  WiseWatch will not start for other computers with the built-in password.\n"
               "  Set WISEWATCH_PASSWORD (and WISEWATCH_USERNAME) in the .env file or the environment, then start again.\n"
               "  (Only for a throw-away test: WISEWATCH_ALLOW_DEFAULT_PASSWORD=1 skips this check.)\n")
+        raise SystemExit(1)
+    if (host not in ("127.0.0.1", "localhost", "::1") and not auth.enabled
+            and os.environ.get("WISEWATCH_ALLOW_DEFAULT_PASSWORD") != "1"):
+        print("\n  WiseWatch will not start for other computers with the login switched off: anybody could watch your cameras.\n"
+              "  Set login: true (under app:) in config.yaml, or set host back to 127.0.0.1, then start again.\n")
         raise SystemExit(1)
     if not auth.enabled:
         who = "  Login is switched off in config.yaml (app: login: false).\n"

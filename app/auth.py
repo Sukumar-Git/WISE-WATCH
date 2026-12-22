@@ -20,7 +20,10 @@ How it works, in short:
   without the secret key in data/session.key, which WiseWatch makes on the first start.
 - Every page, API call, picture, video and the live websocket checks that cookie.
 - The login page itself and the files in /static (styles, script, font) stay open.
-- Five wrong passwords in a row from one computer pause logins from it for a minute (429).
+- Five wrong passwords in a row from one computer pause logins from it for a minute (429), and so do
+  twenty a minute for one username, wherever they come from.
+- Signing out ends that login on the server too: a copied cookie stops working (data/session.revoked).
+- A change (or the live websocket) asked for by another website is refused, see LoginGate.from_elsewhere.
 
 Pure Python, no extra packages, works offline.
 """
@@ -30,13 +33,14 @@ import asyncio
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import secrets
 import time
 from pathlib import Path
 from typing import Callable, NamedTuple
-from urllib.parse import parse_qs, quote
+from urllib.parse import parse_qs, quote, urlsplit
 
 COOKIE = "ww_session"
 DEFAULT_USER = "admin"
@@ -52,7 +56,9 @@ DEFAULT_VIEWER = DEFAULT_OPERATOR
 TOKEN_CACHE = 512      # signed cookies remembered after their signature was checked (bounded)
 MAX_TRIES = 5          # wrong passwords in a row before a pause
 PAUSE_SECONDS = 60     # how long the pause lasts
-PBKDF2_ROUNDS = 150_000
+MAX_NAME_TRIES = 20    # wrong passwords a minute for one username, from all computers together
+MAX_WATCHED = 10_000   # computers and usernames remembered for the two limits above (bounded)
+PBKDF2_ROUNDS = 600_000   # OWASP's advice for PBKDF2-SHA256. A hash keeps its own number, so older ones still work
 HASH_PREFIX = "pbkdf2_sha256"
 
 
@@ -116,7 +122,11 @@ class Auth:
         self.enabled = bool(get("app", "login", default=True))
         self.hours = float(get("app", "session_hours", default=12) or 12)
         self.remember_days = float(get("app", "remember_days", default=30) or 30)
-        self.secret = secret or self._load_secret(sec("WISEWATCH_SECRET"), key_path, settings)
+        if key_path is None and settings is not None:
+            key_path = settings.db_path.parent / "session.key"
+        self.secret = secret or self._load_secret(sec("WISEWATCH_SECRET"), key_path or Path("data") / "session.key")
+        self._revoked_path = key_path.with_suffix(".revoked") if key_path else None      # None: kept in memory only
+        self.revoked = self._load_revoked()      # signature of a signed-out cookie -> when it would have expired
 
         self.username = username or sec("WISEWATCH_USERNAME") or DEFAULT_USER
         admin_pw = password or sec("WISEWATCH_PASSWORD")
@@ -196,12 +206,9 @@ class Auth:
 
     # ---------------------------------------------------------------- secret key
     @staticmethod
-    def _load_secret(from_env: str, key_path: Path | None, settings) -> bytes:
+    def _load_secret(from_env: str, key_path: Path) -> bytes:
         if from_env:
             return from_env.encode()
-        if key_path is None:
-            base = settings.db_path.parent if settings is not None else Path("data")
-            key_path = base / "session.key"
         try:
             if key_path.exists():
                 key = key_path.read_text(encoding="utf-8").strip()
@@ -210,6 +217,7 @@ class Auth:
             key_path.parent.mkdir(parents=True, exist_ok=True)
             key = secrets.token_urlsafe(48)
             key_path.write_text(key, encoding="utf-8")
+            key_path.chmod(0o600)      # Mac and Linux: only the account that runs WiseWatch may read it
             return key.encode()
         except OSError:
             # a read-only folder: logins still work, they just end when WiseWatch restarts
@@ -233,16 +241,21 @@ class Auth:
         rec = self.users.get((username or "").lower())
         return rec.role if rec and rec.name == username else None
 
-    def paused_for(self, who: str) -> int:
-        """Seconds left before this computer may try again (0 = it may)."""
+    def paused_for(self, who: str, most: int = MAX_TRIES) -> int:
+        """Seconds left before this computer (or this username) may try again (0 = it may)."""
         now = time.time()
         tries = [t for t in self.failures.get(who, []) if now - t < PAUSE_SECONDS]
+        if not tries:
+            self.failures.pop(who, None)
+            return 0
         self.failures[who] = tries
-        if len(tries) >= MAX_TRIES:
-            return max(1, int(PAUSE_SECONDS - (now - tries[-MAX_TRIES])) + 1)
+        if len(tries) >= most:
+            return max(1, int(PAUSE_SECONDS - (now - tries[-most])) + 1)
         return 0
 
     def failed(self, who: str):
+        if who not in self.failures and len(self.failures) >= MAX_WATCHED:
+            self.failures.pop(next(iter(self.failures)))     # oldest first: a flood cannot fill the memory
         self.failures.setdefault(who, []).append(time.time())
 
     def succeeded(self, who: str):
@@ -255,9 +268,37 @@ class Auth:
     def make_token(self, remember: bool = False, user: str | None = None) -> tuple[str, int]:
         seconds = int(self.remember_days * 86400 if remember else self.hours * 3600)
         rec = self.users.get((user or self.username).lower()) or self.users[self.username.lower()]
-        body = _b64(json.dumps({"u": rec.name, "r": rec.role, "pv": rec.fp,
-                                "exp": int(time.time()) + seconds}).encode())
+        body = _b64(json.dumps({"u": rec.name, "r": rec.role, "pv": rec.fp, "n": secrets.token_hex(6),
+                                "exp": int(time.time()) + seconds}).encode())      # n: every login has its own cookie
         return f"{body}.{self._sign(body)}", seconds
+
+    # ---------------------------------------------------------------- signing out
+    def _load_revoked(self) -> dict[str, int]:
+        out = {}
+        if self._revoked_path is None:
+            return out
+        try:
+            for line in self._revoked_path.read_text(encoding="utf-8").splitlines():
+                sig, _, exp = line.partition(" ")
+                if exp.isdigit() and int(exp) > time.time():
+                    out[sig] = int(exp)
+        except (OSError, UnicodeDecodeError):
+            pass       # nobody signed out yet
+        return out
+
+    def revoke(self, token: str | None):
+        """This cookie never works again, not even a copy of it and not even after a restart."""
+        if not self.read_session(token):
+            return
+        exp = self._seen.pop(token)[1]
+        now = time.time()
+        self.revoked = {s: e for s, e in self.revoked.items() if e > now} | {token.split(".")[1]: exp}
+        if self._revoked_path is None:
+            return
+        try:
+            self._revoked_path.write_text("".join(f"{s} {e}\n" for s, e in self.revoked.items()), encoding="utf-8")
+        except OSError:
+            pass       # a read-only folder: it still holds until WiseWatch restarts
 
     def read_session(self, token: str | None) -> tuple[str, str] | None:
         """(username, role) for a valid, unexpired cookie, or None.
@@ -270,7 +311,7 @@ class Auth:
             if token.count(".") != 1:
                 return None
             body, sig = token.split(".")
-            if not hmac.compare_digest(sig, self._sign(body)):
+            if not hmac.compare_digest(sig.encode(), self._sign(body).encode()) or sig in self.revoked:
                 return None
             try:
                 data = json.loads(_unb64(body))
@@ -318,8 +359,8 @@ def _header(scope, name: bytes) -> str:
 def safe_next(target: str | None) -> str:
     """Only send people back to a page on this dashboard."""
     t = (target or "/").strip()
-    if not t.startswith("/") or t.startswith("//") or "\\" in t or "\n" in t or "\r" in t:
-        return "/"
+    if not t.startswith("/") or t.startswith("//") or "\\" in t or any(c <= " " or c == "\x7f" for c in t):
+        return "/"      # browsers drop tabs and newlines, so "/<tab>/evil.example" would be another website
     if t.startswith("/login") or t.startswith("/logout"):
         return "/"
     return t
@@ -348,8 +389,10 @@ class LoginGate:
     ADMIN_ONLY_EXACT = frozenset({"/api/protection", "/api/audit", "/api/audit.csv", "/api/demo", "/api/demo/rebuild"})
 
     def __init__(self, app, get_auth, login_page: Path, viewer_page: Path | None = None,
-                 live_camera: Callable[[str], bool] | None = None, on_event: Callable | None = None):
+                 live_camera: Callable[[str], bool] | None = None, on_event: Callable | None = None,
+                 public_url: Callable[[], str] | None = None):
         self.app = app
+        self.public_url = public_url  # the address from config.yaml, for a proxy that hides the real one
         self.on_event = on_event      # (user, role, kind, target, ip, detail): the audit trail hears about sign-ins and refusals
         self.live_camera = live_camera     # kept for old callers: users now see every camera's pictures
         self.get_auth = get_auth
@@ -381,13 +424,52 @@ class LoginGate:
         prefixes = self.USER_CHANGE_PREFIXES.get(method)
         return bool(prefixes) and path.startswith(prefixes) and len(path) > max(len(p) for p in prefixes)
 
+    def from_elsewhere(self, scope) -> bool:
+        """True when a page of another website (or of another program on this computer) made the browser send this.
+        Browsers say so themselves and a page cannot change it. Programs that are not browsers send neither header."""
+        site = _header(scope, b"sec-fetch-site")
+        if site:
+            return site not in ("same-origin", "none")
+        origin = _header(scope, b"origin")
+        ours = {_header(scope, b"host"), _header(scope, b"x-forwarded-host"), self._public_host()}
+        return bool(origin) and urlsplit(origin).netloc not in ours - {""}
+
+    def _public_host(self) -> str:
+        return urlsplit(str(self.public_url() or "")).netloc if self.public_url else ""
+
+    def strange_host(self, scope) -> bool:
+        """Only used while the login is off: the address bar must show this computer, not somebody's domain name.
+        (A website can point its own name at 127.0.0.1 and would then be allowed to read every answer.)"""
+        host = _header(scope, b"host")
+        name = (urlsplit("//" + host).hostname or "").lower()
+        if "." not in name or name.endswith((".local", ".localhost")) or host == self._public_host():
+            return False
+        try:
+            ipaddress.ip_address(name)
+            return False
+        except ValueError:
+            return True
+
+    async def _refuse(self, scope, receive, send, message: str):
+        if scope["type"] == "websocket":
+            await receive()
+            return await send({"type": "websocket.close", "code": 1008})
+        return await self._json(send, 403, {"detail": message})
+
     async def __call__(self, scope, receive, send):
         if scope["type"] not in ("http", "websocket"):
             return await self.app(scope, receive, send)
         auth: Auth = self.get_auth()
         path = scope.get("path", "/")
+        if not auth.enabled and path != "/healthz" and self.strange_host(scope):
+            return await self._refuse(scope, receive, send, "Open WiseWatch by this computer's address, not by a domain name.")
+        if (scope["type"] == "websocket" or scope.get("method") not in ("GET", "HEAD", "OPTIONS")) and self.from_elsewhere(scope):
+            return await self._refuse(scope, receive, send, "This request did not come from the WiseWatch page. If you use your own "
+                                                            "domain name, set public_url in config.yaml to it.")
         if auth.enabled:
-            session = auth.read_session(_cookies(scope).get(COOKIE))
+            token = _cookies(scope).get(COOKIE)
+            session = auth.read_session(token)
+            scope["ww_alive"] = lambda: auth.read_session(token) is not None     # long answers (live pictures) ask again
         else:
             session = ("guest", ADMIN)
         user, role = session if session else (None, None)
@@ -398,6 +480,8 @@ class LoginGate:
                 return await self._login(scope, receive, send, auth, user, role)
             if path == "/logout":
                 self._event(scope, user, role, "logout", "/logout")
+                if auth.enabled:
+                    auth.revoke(token)
                 return await self._redirect(send, "/login?out=1", clear=True)
             if path == "/healthz":     # for Docker, load balancers and uptime checks: no login, no secrets
                 return await self._json(send, 200, {"ok": True})
@@ -467,19 +551,22 @@ class LoginGate:
         remember = str(form.get("remember", "")).lower() in ("1", "true", "on", "yes")
         who = (scope.get("client") or ("?",))[0]
 
-        wait = auth.paused_for(who)
+        name_key = "name:" + str(form.get("username", ""))[:80].strip().lower()
+        wait = auth.paused_for(who) or auth.paused_for(name_key, MAX_NAME_TRIES)
         if wait:
             self._event(scope, str(form.get("username", ""))[:40], None, "rate_limited", "POST /login", f"wait {wait}s")
             return await self._fail(send, is_json, 429, f"Too many tries. Wait {wait} seconds, then try again.", nxt)
+        auth.failed(who)        # counted first (and forgotten if it is right): guesses sent all at once cannot slip past
+        auth.failed(name_key)
         who_ok = await asyncio.to_thread(auth.authenticate, str(form.get("username", ""))[:80], str(form.get("password", ""))[:200])
         if not who_ok:
             self._event(scope, str(form.get("username", ""))[:40], None, "login_failed", "POST /login")
-            auth.failed(who)
             left = 5 - len(auth.failures.get(who, []))
             msg = "That username or password is not right." + (f" {left} tries left before a short pause." if 0 < left <= 2 else "")
             return await self._fail(send, is_json, 401, msg, nxt)
 
         auth.succeeded(who)
+        auth.succeeded(name_key)
         name, role = who_ok
         self._event(scope, name, role, "login", "POST /login")
         token, seconds = auth.make_token(remember, user=name)

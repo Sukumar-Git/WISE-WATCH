@@ -20,21 +20,50 @@ log = logging.getLogger("wisewatch.detector")
 
 
 MODEL_DIR = Path(__file__).resolve().parent.parent / "models"
-SIZES = {"small": "yolo11n.pt", "medium": "yolo11s.pt", "large": "yolo11m.pt"}
+SIZES = {"small": "yolo26n.pt", "medium": "yolo26s.pt", "large": "yolo26m.pt"}
+LABELS = {"yolo26n.pt": "YOLO26n (small)", "yolo26s.pt": "YOLO26s (medium)", "yolo26m.pt": "YOLO26m (large)",
+          "yolo11n.pt": "YOLO11n (small)", "yolo11s.pt": "YOLO11s (medium)", "yolo11m.pt": "YOLO11m (large)"}
+# What "auto" tries, best first, until one is quick enough for all the cameras: (size, picture width)
+GPU_LADDER = [("large", 960), ("large", 640), ("medium", 640), ("small", 640)]
+CPU_LADDER = [("medium", 640), ("small", 640)]
+
+
+def pick_device(wanted: str = "auto") -> str:
+    """"auto" is the NVIDIA graphics card if there is one this computer can use, else the processor."""
+    wanted = str(wanted).strip().lower()
+    if wanted == "cpu":
+        return "cpu"
+    try:
+        import torch
+        if torch.cuda.is_available():
+            return "0" if wanted in ("auto", "") else wanted
+    except Exception:
+        log.warning("Could not look for a graphics card", exc_info=True)
+    if wanted != "auto":
+        log.warning("model.device is %s, but no usable NVIDIA card was found: using the processor", wanted)
+    return "cpu"
 
 
 class Detector:
     """weights can be a .pt path, or "auto": try the medium model (more accurate) and
     drop to the small one if this computer is too slow for it."""
 
-    def __init__(self, weights: Path | str, confidence: float = 0.35, image_size: int = 640,
+    def __init__(self, weights: Path | str, confidence: float = 0.35, image_size: int | str = 640,
                  device: str = "cpu", classes: list[str] | None = None, budget_ms: float = 140,
                  class_confidence: dict[str, float] | None = None):
         self.choice_note = ""
         # stricter bar for things the model often invents (a rock as a "dog"): {class name: minimum confidence}
         self.class_confidence = {str(k).lower(): float(v) for k, v in (class_confidence or {}).items()}
-        if str(weights).lower() in ("auto", *SIZES):
-            weights = self._pick(str(weights).lower(), image_size, device, budget_ms)
+        # on a graphics card, 16-bit numbers are about as exact and much quicker
+        self.speed = {} if device == "cpu" else {"quantize": 16}
+        auto_size = str(image_size).lower() == "auto"
+        choice = str(weights).lower()
+        if choice == "auto":
+            weights, image_size = self._pick(None if auto_size else int(image_size), device, budget_ms)
+        else:
+            if choice in SIZES:
+                weights = MODEL_DIR / SIZES[choice]
+            image_size = (640 if device == "cpu" else 960) if auto_size else int(image_size)
         weights = Path(weights)
         if not weights.exists():
             raise FileNotFoundError(
@@ -60,34 +89,42 @@ class Detector:
         self.detect(np.zeros((image_size, image_size, 3), dtype=np.uint8))
         self.weights = weights
         # Ultralytics' own size letters (n, s, m), with WiseWatch's setting name beside them
-        self.label = {"yolo11n.pt": "YOLO11n (small)", "yolo11s.pt": "YOLO11s (medium)",
-                      "yolo11m.pt": "YOLO11m (large)"}.get(weights.name, weights.stem)
+        self.label = LABELS.get(weights.name, weights.stem)
 
-    @staticmethod
-    def _pick(choice: str, image_size: int, device: str, budget_ms: float) -> Path:
-        if choice in SIZES:
-            return MODEL_DIR / SIZES[choice]
-        medium, small = MODEL_DIR / SIZES["medium"], MODEL_DIR / SIZES["small"]
-        if not medium.exists():
-            return small
-        try:
-            import time
-            from ultralytics import YOLO
-            m = YOLO(str(medium))
-            img = np.random.randint(0, 255, (image_size * 9 // 16, image_size, 3), dtype=np.uint8)
-            m.predict(img, imgsz=image_size, device=device, verbose=False)  # warm-up
+    def _pick(self, image_size: int | None, device: str, budget_ms: float) -> tuple[Path, int]:
+        """The most accurate (model, picture width) that this computer checks within budget_ms a frame."""
+        ladder = CPU_LADDER if device == "cpu" else GPU_LADDER
+        if image_size:      # a width set in config.yaml is kept
+            ladder = [(size, image_size) for size in dict.fromkeys(s for s, _ in ladder)]
+        ladder = [(MODEL_DIR / SIZES[s], w) for s, w in ladder if (MODEL_DIR / SIZES[s]).exists()]
+        if not ladder:
+            return MODEL_DIR / SIZES["small"], image_size or 640
+        for path, width in ladder[:-1]:
+            try:
+                ms = self._time(path, width, device)
+            except Exception:      # for example: not enough memory on the card
+                log.warning("Could not time %s at %d", path.stem, width, exc_info=True)
+                continue
+            log.info("%s at %d takes %.0f ms a frame here (limit %.0f ms)", path.stem, width, ms, budget_ms)
+            if ms <= budget_ms:
+                return path, width
+        log.info("Using the quickest model, so that every camera stays live")
+        return ladder[-1]
+
+    def _time(self, path: Path, width: int, device: str) -> float:
+        import time
+        from ultralytics import YOLO
+        m = YOLO(str(path))
+        img = np.random.randint(0, 255, (width * 9 // 16, width, 3), dtype=np.uint8)
+        run = lambda: m.predict(img, imgsz=width, device=device, verbose=False, **self.speed)  # noqa: E731
+        for _ in range(3):
+            run()       # warm-up
+        times = []
+        for _ in range(5):
             t = time.perf_counter()
-            for _ in range(3):
-                m.predict(img, imgsz=image_size, device=device, verbose=False)
-            ms = (time.perf_counter() - t) / 3 * 1000
-            log.info("Medium model takes %.0f ms a frame here (limit %.0f ms)", ms, budget_ms)
-            if ms > budget_ms and small.exists():
-                log.info("This computer is a bit slow for it, so WiseWatch uses the small model")
-                return small
-        except Exception:
-            log.warning("Could not time the medium model, using the small one", exc_info=True)
-            return small
-        return medium
+            run()
+            times.append((time.perf_counter() - t) * 1000)
+        return sorted(times)[2]
 
     @property
     def class_names(self) -> list[str]:
@@ -102,7 +139,7 @@ class Detector:
         """The same for a few frames of one video in one go, which is much quicker per frame on a CPU."""
         with self._lock:
             results = self.model.predict(frames, conf=self.confidence, imgsz=self.image_size,
-                                         device=self.device, verbose=False)
+                                         device=self.device, verbose=False, **self.speed)
         return [self._wanted(r.boxes.cpu().numpy()) for r in results]
 
     def _wanted(self, boxes):

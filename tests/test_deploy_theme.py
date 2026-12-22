@@ -131,7 +131,7 @@ def test_only_changes_and_expensive_reads_are_counted():
     assert kind_of("POST", "/api/watches") == "write" and kind_of("DELETE", "/api/videos/x") == "write"
     assert kind_of("GET", "/api/search") == "heavy" and kind_of("POST", "/api/look-closer") == "heavy"
     assert kind_of("GET", "/api/live/feed") is None and kind_of("GET", "/api/events") is None
-    assert kind_of("PUT", "/api/r1/index/abc") is None and kind_of("POST", "/login") is None
+    assert kind_of("PUT", "/api/r1/index/abc") == "write" and kind_of("POST", "/login") is None     # saving fills the disk: limited
 
 
 def _guarded(limit=2):

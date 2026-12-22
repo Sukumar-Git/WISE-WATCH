@@ -1,6 +1,6 @@
 {
  "accuracy": {
-  "when": 1797663519.4783077,
+  "when": 1797919220.1940978,
   "confidence": 0.35,
   "iou": 0.5,
   "frames": 200,
@@ -62,17 +62,117 @@
      }
     },
     "frames": 200,
-    "seconds": 6.5,
-    "fps_server_cpu": 30.6
+    "seconds": 6.6,
+    "fps_server_cpu": 30.12
    },
    {
-    "model": "yolo11s",
+    "model": "yolo26n",
     "overall": {
-     "tp": 428,
-     "fp": 82,
-     "fn": 53,
-     "precision": 0.8392,
-     "recall": 0.8898
+     "tp": 415,
+     "fp": 65,
+     "fn": 66,
+     "precision": 0.8646,
+     "recall": 0.8628
+    },
+    "per_class": {
+     "bicycle": {
+      "tp": 17,
+      "fp": 0,
+      "fn": 6,
+      "precision": 1.0,
+      "recall": 0.7391
+     },
+     "bus": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "car": {
+      "tp": 78,
+      "fp": 14,
+      "fn": 12,
+      "precision": 0.8478,
+      "recall": 0.8667
+     },
+     "motorcycle": {
+      "tp": 20,
+      "fp": 6,
+      "fn": 3,
+      "precision": 0.7692,
+      "recall": 0.8696
+     },
+     "person": {
+      "tp": 289,
+      "fp": 45,
+      "fn": 45,
+      "precision": 0.8653,
+      "recall": 0.8653
+     }
+    },
+    "frames": 200,
+    "seconds": 4.2,
+    "fps_server_cpu": 47.82
+   },
+   {
+    "model": "yolo26s",
+    "overall": {
+     "tp": 433,
+     "fp": 92,
+     "fn": 48,
+     "precision": 0.8248,
+     "recall": 0.9002
+    },
+    "per_class": {
+     "bicycle": {
+      "tp": 20,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.8696
+     },
+     "bus": {
+      "tp": 11,
+      "fp": 3,
+      "fn": 0,
+      "precision": 0.7857,
+      "recall": 1.0
+     },
+     "car": {
+      "tp": 82,
+      "fp": 21,
+      "fn": 8,
+      "precision": 0.7961,
+      "recall": 0.9111
+     },
+     "motorcycle": {
+      "tp": 22,
+      "fp": 9,
+      "fn": 1,
+      "precision": 0.7097,
+      "recall": 0.9565
+     },
+     "person": {
+      "tp": 298,
+      "fp": 59,
+      "fn": 36,
+      "precision": 0.8347,
+      "recall": 0.8922
+     }
+    },
+    "frames": 200,
+    "seconds": 5.4,
+    "fps_server_cpu": 37.23
+   },
+   {
+    "model": "yolo26m",
+    "overall": {
+     "tp": 439,
+     "fp": 84,
+     "fn": 42,
+     "precision": 0.8394,
+     "recall": 0.9127
     },
     "per_class": {
      "bicycle": {
@@ -90,80 +190,30 @@
       "recall": 1.0
      },
      "car": {
-      "tp": 78,
-      "fp": 19,
-      "fn": 12,
-      "precision": 0.8041,
-      "recall": 0.8667
+      "tp": 83,
+      "fp": 20,
+      "fn": 7,
+      "precision": 0.8058,
+      "recall": 0.9222
      },
      "motorcycle": {
       "tp": 21,
-      "fp": 7,
+      "fp": 5,
       "fn": 2,
-      "precision": 0.75,
+      "precision": 0.8077,
       "recall": 0.913
      },
      "person": {
-      "tp": 297,
-      "fp": 54,
-      "fn": 37,
-      "precision": 0.8462,
-      "recall": 0.8892
+      "tp": 303,
+      "fp": 57,
+      "fn": 31,
+      "precision": 0.8417,
+      "recall": 0.9072
      }
     },
     "frames": 200,
-    "seconds": 11.2,
-    "fps_server_cpu": 17.86
-   },
-   {
-    "model": "yolo11m",
-    "overall": {
-     "tp": 436,
-     "fp": 96,
-     "fn": 45,
-     "precision": 0.8195,
-     "recall": 0.9064
-    },
-    "per_class": {
-     "bicycle": {
-      "tp": 21,
-      "fp": 1,
-      "fn": 2,
-      "precision": 0.9545,
-      "recall": 0.913
-     },
-     "bus": {
-      "tp": 11,
-      "fp": 2,
-      "fn": 0,
-      "precision": 0.8462,
-      "recall": 1.0
-     },
-     "car": {
-      "tp": 81,
-      "fp": 22,
-      "fn": 9,
-      "precision": 0.7864,
-      "recall": 0.9
-     },
-     "motorcycle": {
-      "tp": 21,
-      "fp": 10,
-      "fn": 2,
-      "precision": 0.6774,
-      "recall": 0.913
-     },
-     "person": {
-      "tp": 302,
-      "fp": 61,
-      "fn": 32,
-      "precision": 0.832,
-      "recall": 0.9042
-     }
-    },
-    "frames": 200,
-    "seconds": 28.7,
-    "fps_server_cpu": 6.97
+    "seconds": 6.0,
+    "fps_server_cpu": 33.49
    }
   ]
  },

@@ -396,7 +396,7 @@ function contentRect() {
   return { x: (cw - vw * s) / 2, y: (ch - vh * s) / 2, w: vw * s, h: vh * s };
 }
 function draw() {
-  const dpr = window.devicePixelRatio || 1, cw = overlay.clientWidth, ch = overlay.clientHeight;
+  const dpr = (window.devicePixelRatio || 1) * window.WWZoom(), cw = overlay.clientWidth, ch = overlay.clientHeight;
   if (overlay.width !== Math.round(cw * dpr)) { overlay.width = Math.round(cw * dpr); overlay.height = Math.round(ch * dpr); }
   octx.setTransform(dpr, 0, 0, dpr, 0, 0); octx.clearRect(0, 0, cw, ch);
   const R = contentRect(), pts = drawing || zone;
@@ -432,7 +432,8 @@ $("#r3ZoneDraw").addEventListener("click", () => (drawing ? finishDrawing(true) 
 overlay.addEventListener("click", e => {
   if (!drawing) return;
   const R = contentRect(), r = overlay.getBoundingClientRect();
-  const x = (e.clientX - r.left - R.x) / R.w, y = (e.clientY - r.top - R.y) / R.h;
+  const k = overlay.offsetWidth / r.width;      // the page may be zoomed (boot.js)
+  const x = ((e.clientX - r.left) * k - R.x) / R.w, y = ((e.clientY - r.top) * k - R.y) / R.h;
   if (x < 0 || y < 0 || x > 1 || y > 1) return;
   drawing.push([+x.toFixed(4), +y.toFixed(4)]);
 });

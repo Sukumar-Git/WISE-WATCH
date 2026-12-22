@@ -41,7 +41,7 @@ HOUR_PROFILE = [0, 0, 0, 0, 0, 0, 0.3, 1, 3, 4, 2, 2, 3, 3, 2, 2, 3, 4, 3, 2, 1,
 
 
 # ----------------------------------------------------------------------------
-def build_template(settings, detector, out_path: Path = TEMPLATE_PATH, plates=None, tagger=None) -> dict:
+def build_template(settings, detector, out_path: Path = TEMPLATE_PATH, plates=None, tagger=None, colours=None) -> dict:
     """Runs each camera's sample video through the real pipeline once."""
     from .pipeline import CameraWorker
 
@@ -58,7 +58,7 @@ def build_template(settings, detector, out_path: Path = TEMPLATE_PATH, plates=No
             continue
         w = CameraWorker(cam, settings, db, detector, emit=lambda k, d: None, realtime=False,
                          source_tag="sample", start_time=0.0, loop=False, snap_prefix="sample",
-                         plates=plates, tagger=tagger)
+                         plates=plates, tagger=tagger, colours=colours)
         w.run()
         if w.status != "finished":
             raise RuntimeError(f"{cam.id}: {w.error}")
@@ -247,6 +247,26 @@ def rebuild_demo(db: Database, template: dict, now: float | None = None, days: i
 
 
 # ----------------------------------------------------------------------------
+# Making the demo week takes up to 20 seconds, so a restart keeps the last one if it was made a moment ago.
+_STATE = "CREATE TABLE IF NOT EXISTS demo_state (id INTEGER PRIMARY KEY CHECK (id = 1), template TEXT, made REAL);"
+FRESH_SECONDS = 6 * 3600
+
+
+def still_fresh(db: Database, template: dict) -> float | None:
+    """When the demo history in this database was made, if it is recent and from this same template. Else None."""
+    db.ensure_schema(_STATE)
+    row = db.one("SELECT template, made FROM demo_state")
+    if not row or row["template"] != str(template.get("built_at")) or not 0 <= time.time() - row["made"] < FRESH_SECONDS:
+        return None
+    return row["made"] if db.one("SELECT 1 AS x FROM events WHERE source='demo' LIMIT 1") else None
+
+
+def remember(db: Database, template: dict, made: float):
+    db.ensure_schema(_STATE)
+    db.execute("INSERT OR REPLACE INTO demo_state (id, template, made) VALUES (1, ?, ?)", (str(template.get("built_at")), made))
+
+
+# ----------------------------------------------------------------------------
 def main():
     ap = argparse.ArgumentParser(description="WiseWatch demo data")
     ap.add_argument("--build-template", action="store_true", help="run the sample videos through the pipeline")
@@ -254,14 +274,18 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     s = load_settings()
     if args.build_template:
-        from .detector import Detector
+        from .detector import Detector, pick_device
         det = Detector(s.weights, confidence=float(s.get("model", "confidence", default=0.35)),
-                       image_size=int(s.get("model", "image_size", default=640)),
-                       device=str(s.get("model", "device", default="cpu")),
+                       image_size=s.get("model", "image_size", default="auto"),
+                       device=pick_device(s.get("model", "device", default="auto")),
                        classes=s.get("model", "classes", default=[]) or None)
         from .plates import PlateReader
         from .tagger import Tagger
-        build_template(s, det, plates=PlateReader(), tagger=Tagger())
+        from .phase2 import Clip
+        from .vehicle_colour import ColourJudge
+        clip = Clip()
+        clip._prepare()          # here, not in the background: the colours need it from the first car on
+        build_template(s, det, plates=PlateReader(), tagger=Tagger(), colours=ColourJudge(clip))
         print("Template saved to", TEMPLATE_PATH)
 
 

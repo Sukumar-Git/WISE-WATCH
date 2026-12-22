@@ -142,8 +142,8 @@ class LiveWatch:
 
     def message(self, w: dict, ev: dict) -> str:
         when = datetime.fromtimestamp(ev["ts"]).strftime("%I:%M %p").lstrip("0")
-        from .actions import LABELS
-        what = " ".join(x for x in [ev.get("colour"), ev.get("object")] if x)
+        from .actions import LABELS, thing
+        what = thing(ev)
         if ev.get("action"):
             what = f"{LABELS.get(ev['action'], ev['action'])} ({what})"
         where = f" at the {ev['zone']}" if ev.get("zone") else ""

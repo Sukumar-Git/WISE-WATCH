@@ -12,7 +12,7 @@ app:
   remember_days: 30        # how long it lasts with "Keep me signed in" ticked
 
 model:
-  # auto   = use the more accurate medium model, or the small one if this computer is slow
+  # auto   = the most accurate YOLO26 model this computer runs live on all its cameras (it is timed at each start)
   # small / medium / large = always use that one (large is the most accurate and the slowest)
   # or a path to your own trained model, e.g. models/best.pt
   weights: auto
@@ -26,8 +26,8 @@ model:
     umbrella: 0.50
     handbag: 0.50
     suitcase: 0.50
-  image_size: 640
-  device: cpu                  # "cpu", or "0" for an NVIDIA GPU
+  image_size: auto             # auto = 960 on a graphics card (finds small, far-away people), 640 without one
+  device: auto                 # auto = the NVIDIA graphics card if there is one (run gpu-setup.bat once), else "cpu"
   # Which things to keep. Empty list [] = keep every class your model knows.
   # With your own trained model, set this to [] or to your own class names.
   classes: [person, bicycle, car, motorcycle, bus, truck, backpack, handbag, suitcase, umbrella, dog, cat]
@@ -62,8 +62,8 @@ uploads:
 
 processing:
   draw_trails: true        # draw each object's recent path on the live picture
-  fps: 4                   # frames checked per second, per live camera. 8 catches people running far
-                           # better, but needs a fast laptop. Uploaded videos always use upload_fps.
+  fps: auto                # frames checked per second, per live camera. auto = 8 with a graphics card and up to
+                           # 3 cameras (catches people running far better), else 4. Uploads always use upload_fps.
   upload_fps: 8            # uploaded videos are checked offline, so they can afford a closer look
   max_frame_width: 960
   snapshot_width: 640
@@ -121,6 +121,10 @@ night_report:
   crowd_size: 15           # this many people in one picture at once is a crowd
   busy_factor: 2.0         # an hour this many times busier than normal is flagged
   send_whatsapp: false     # also send the report text to WhatsApp
+
+# WiseWatch Cloud (only used when its address and key are in .env)
+cloud:
+  sync_seconds: 60         # how often to report alerts and camera health
 
 follow:
   max_gap_seconds: 180     # how long someone can take to walk between neighbouring cameras

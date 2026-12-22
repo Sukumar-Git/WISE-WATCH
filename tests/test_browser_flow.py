@@ -169,3 +169,39 @@ def test_main_user_flow(page, tmp_path):
     page.goto("/logout")
     page.goto("/")
     expect(page).to_have_url(re.compile(r"/login"))
+
+
+def test_pressing_stop_while_a_picture_is_being_checked(base, page):
+    """Alerts & reports: Stop during a check used to raise an alert with no camera left to record from."""
+    errors = []
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    # the real detector, but it always sees one person standing in the zone, and takes its time to say so
+    code = (ROOT / "static" / "r1" / "detector.js").read_text(encoding="utf-8")
+    assert code.count("export async function detect(") == 1
+    code = code.replace("export async function detect(", """export async function detect() {
+  window.checks = (window.checks || 0) + 1;
+  await new Promise(r => setTimeout(r, 400));
+  return [{ x: 0.7, y: 0.4, w: 0.05, h: 0.15, cls: 0, conf: 0.9 }];
+}
+async function detectForReal(""")
+    page.route("**/static/r1/detector.js", lambda r: r.fulfill(content_type="text/javascript", body=code))
+    if os.environ.get("WISEWATCH_TEST_R3"):       # to check that this test really fails with another r3.js
+        page.route("**/static/r3.js", lambda r: r.fulfill(content_type="text/javascript", path=os.environ["WISEWATCH_TEST_R3"]))
+    page.goto(base)
+    sign_in(page, PASSWORD)
+    pw.expect(page.locator("#tab-alerts")).to_be_visible()
+    page.wait_for_timeout(1500)                   # the first-visit tour, unless another test already closed it
+    while page.locator(".tour").count():
+        page.locator(".tour-actions button").last.click()
+    page.click("#tab-alerts")
+    errors.clear()
+    for stop_in in range(4):
+        before = page.evaluate("window.checks || 0")
+        page.click("#r3Demo")
+        # the tracker needs a few checks before it is sure, so stop inside the 1st, 2nd, 3rd and 4th
+        page.wait_for_function("n => (window.checks || 0) > n", arg=before + stop_in, timeout=60_000)
+        page.click("#r3Start")
+        page.wait_for_timeout(700)
+        pw.expect(page.locator("#r3Start")).to_have_text("Start")
+    assert errors == []

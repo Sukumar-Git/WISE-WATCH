@@ -206,10 +206,17 @@ class QueryParser:
                 self.zone_labels.append((w, next(iter(zs))))
 
     # ------------------------------------------------------------------
+    def _names(self) -> set[str]:
+        """Words that are already names here: zones, cameras, the wider object list and the owner's own synonyms."""
+        names = [*self.zones, *(n.lower() for _, n in self.cameras), *self.extra_vocab, *self.synonyms]
+        if getattr(self, "_names_n", None) != len(names):
+            self._names_set, self._names_n = {w for n in names for w in re.findall(r"\w+", n)}, len(names)
+        return self._names_set
+
     def parse(self, text: str, now: float | None = None) -> dict:
         now = now or time.time()
         original = text
-        english = to_english(text)               # Telugu / Hindi words, in their own script or English letters
+        english = to_english(text, self._names())        # Telugu / Hindi words, in their own script or English letters
         if english["changed"]:
             text = english["text"]
         t = " " + re.sub(r"[^\w:.\s-]", " ", text.lower()) + " "
@@ -225,6 +232,11 @@ class QueryParser:
         m = re.search(r"\b(?:number\s+plate|license\s+plate|licence\s+plate|registration|reg\.?|plate|number)"
                       r"(?:\s+(?:no|number|is|of))?\.?\s+((?:[a-z0-9]{1,5}[\s-]?){1,5})", t)
         if m and re.search(r"\d", m.group(1)) and len(clean_plate(m.group(1))) >= 3:
+            rule["plate"] = clean_plate(m.group(1))
+            t = t.replace(m.group(0), " ")
+        # an Indian number plate typed with spaces: "KA 01 AB 1234"
+        m = None if rule["plate"] else re.search(r"\b([a-z]{2}[\s-]?\d{1,2}[\s-]?(?!am\b|pm\b)[a-z]{1,3}[\s-]?\d{4})\b", t)
+        if m and m.group(1)[:2] not in ("at", "by", "to", "in", "on"):
             rule["plate"] = clean_plate(m.group(1))
             t = t.replace(m.group(0), " ")
         if not rule["plate"]:
@@ -455,6 +467,11 @@ class QueryParser:
         if not hasattr(self, "_vocab"):
             self._vocab = [w for w in list(self.synonyms) + list(COLOUR_WORDS) + list(ACTION_WORDS)
                            if " " not in w and len(w) >= 4]
+            self._vocab3 = [w for w in list(self.synonyms) + list(COLOUR_WORDS) if " " not in w and len(w) >= 3]
+        plain = re.sub(r"(.)\1+", r"\1", word)      # "caaaar", "reddd"
+        for v in self._vocab3 if len(word) > 4 else ():
+            if plain == re.sub(r"(.)\1+", r"\1", v):
+                return v
         for v in self._vocab:
             if _close(word, v):
                 return v
@@ -469,6 +486,14 @@ class QueryParser:
 
         def unit_secs(unit: str) -> int:
             return 60 if unit.startswith("min") else 3600 if unit.startswith("h") else 86400
+
+        t = re.sub(r"\b(?:yesterday|last)\s+(?:late\s+)?night\b", "last night", t)
+        # "after 6 in the morning", "evening after 6": the part of the day says am or pm
+        day = re.search(r"\b(?:in the |this )?(morning|afternoon|evening|night)\b", t)
+        hour = re.search(r"\b(after|since|before|until|till|at|around)\s+(\d{1,2})(:\d{2})?(?!\d|:|\s*(?:am|pm|a\.m|p\.m|min|hour|hr|day))\b", t)
+        if day and hour and not t[:day.start()].endswith("last ") and 1 <= int(hour.group(2)) <= 12:
+            early = day.group(1) == "morning" or (day.group(1) == "night" and (int(hour.group(2)) <= 4 or hour.group(2) == "12"))
+            t = t.replace(hour.group(0), f"{hour.group(0)} {'am' if early else 'pm'}", 1).replace(day.group(0), " ", 1)
 
         # "2 hours ago", "an hour ago", "half an hour ago", "3 days ago": around that moment, with some slack
         m = re.search(r"\b(\d+(?:\.\d+)?|an?|one|half an?)\s*(minutes?|mins?|hours?|hrs?|days?)\s+ago\b", t)

@@ -13,6 +13,7 @@ R2  - Text search: CLIP ViT-B/32 (DataComp weights, Ultralytics TorchScript buil
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import logging
 import re
@@ -31,6 +32,7 @@ log = logging.getLogger("wisewatch.phase2")
 MODEL_DIR = ROOT / "models"
 CLIP_FILE = MODEL_DIR / "clip_b32_datacomp.ts"
 CLIP_URL = "https://github.com/ultralytics/assets/releases/download/v8.4.0/clip_b32_datacomp.ts"
+CLIP_SHA256 = "ffd6ea9ca4cd53831eae55a60168eb5cf97ddbb8d53bed17d8bf063d42c1d8b1"      # a model file can run code: load only this one
 CLIP_NAME = "CLIP ViT-B/32 (DataComp, Ultralytics build)"
 EVAL_DIR = ROOT / "data" / "eval" / "voc200"
 METRICS_FILE = ROOT / "data" / "metrics.json"
@@ -71,12 +73,13 @@ def save_metrics(update: dict) -> dict:
 class Clip:
     """Loads CLIP once (downloads the 303 MB file the first time) and embeds text and pictures."""
 
-    def __init__(self, path: Path = CLIP_FILE, url: str = CLIP_URL):
-        self.path, self.url = path, url
+    def __init__(self, path: Path = CLIP_FILE, url: str = CLIP_URL, sha256: str = CLIP_SHA256):
+        self.path, self.url, self.sha256 = path, url, sha256
         self.state = "ready_to_load" if path.exists() else "missing"
         self.progress = 0.0
         self.error = ""
         self.model = None
+        self.device = "cpu"
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
 
@@ -95,16 +98,20 @@ class Clip:
             self.state = "loading"
             import torch
             loader = getattr(torch.jit, "_serialization").load
-            m = loader(str(self.path), map_location="cpu").float().eval()
+            from .detector import pick_device
+            dev = pick_device()
+            dev = f"cuda:{dev}" if dev.isdigit() else dev
+            m = loader(str(self.path), map_location=dev).float().eval()
+            self.device = dev
             self.model = m
             try:  # throw-away runs, so the first real question is not the slow one. TorchScript optimises itself during
                 # the first runs of each input shape, and a question is always 3 sentences (see Embedder.ask)
                 from .cliptok import tokenize
                 with self._lock, torch.inference_mode():
-                    words = torch.from_numpy(tokenize(["warm up", "a CCTV photo of warm up", "a security camera picture of warm up"]))
+                    words = torch.from_numpy(tokenize(["warm up", "a CCTV photo of warm up", "a security camera picture of warm up"])).to(dev)
                     for _ in range(3):
                         m(words)
-                    m.encode_image(torch.zeros(1, 3, 224, 224))
+                    m.encode_image(torch.zeros(1, 3, 224, 224, device=dev))
             except Exception:
                 log.debug("CLIP warm-up skipped", exc_info=True)
             self.state = "ready"
@@ -119,14 +126,18 @@ class Clip:
         log.info("Downloading CLIP (about 300 MB, once) from %s", self.url)
         with urllib.request.urlopen(self.url, timeout=60) as r, open(tmp, "wb") as f:
             total = int(r.headers.get("Content-Length") or 0)
-            done = 0
+            done, digest = 0, hashlib.sha256()
             while True:
                 chunk = r.read(1 << 20)
                 if not chunk:
                     break
                 f.write(chunk)
+                digest.update(chunk)
                 done += len(chunk)
                 self.progress = done / total if total else 0.0
+        if digest.hexdigest() != self.sha256:
+            tmp.unlink(missing_ok=True)
+            raise RuntimeError("The downloaded CLIP model is damaged or was changed, so it was not used. Restart WiseWatch to try again.")
         tmp.replace(self.path)
 
     @property
@@ -137,7 +148,7 @@ class Clip:
         import torch
         from .cliptok import tokenize
         with self._lock, torch.inference_mode():
-            v = self.model(torch.from_numpy(tokenize(texts))).float().numpy()
+            v = self.model(torch.from_numpy(tokenize(texts)).to(self.device)).float().cpu().numpy()
         return _norm(v)
 
     def encode_images(self, images) -> np.ndarray:
@@ -146,7 +157,7 @@ class Clip:
         arr = np.stack([np.asarray(im.convert("RGB").resize((224, 224), 2), dtype=np.float32) / 255.0 for im in images])
         x = torch.from_numpy(arr).permute(0, 3, 1, 2).contiguous()
         with self._lock, torch.inference_mode():
-            v = self.model.encode_image(x).float().numpy()
+            v = self.model.encode_image(x.to(self.device)).float().cpu().numpy()
         return _norm(v)
 
 
@@ -508,10 +519,23 @@ class Embedder:
 
 
 # ---------------------------------------------------------------- R1: detection indexes kept on this computer
-def r1_put(db, key: str, name: str, model: str, data: bytes):
+def _r1_schema(db):
     db.ensure_schema(SCHEMA)
-    db.execute("INSERT OR REPLACE INTO r1_index (key, name, model, created, size, data) VALUES (?,?,?,?,?,?)",
-               (key, name, model, time.time(), len(data), gzip.compress(data, 5)))
+    if not any(c["name"] == "owner" for c in db.query("SELECT name FROM pragma_table_info('r1_index')")):
+        db.execute("ALTER TABLE r1_index ADD COLUMN owner TEXT")       # who saved it; empty for indexes from before this
+
+
+def r1_owner(db, key: str) -> tuple[bool, str | None]:
+    """(is there an index with this key, who saved it)"""
+    _r1_schema(db)
+    r = db.one("SELECT owner FROM r1_index WHERE key = ?", (key,))
+    return r is not None, r["owner"] if r else None
+
+
+def r1_put(db, key: str, name: str, model: str, data: bytes, owner: str | None = None):
+    _r1_schema(db)
+    db.execute("INSERT OR REPLACE INTO r1_index (key, name, model, created, size, data, owner) VALUES (?,?,?,?,?,?,?)",
+               (key, name, model, time.time(), len(data), gzip.compress(data, 5), owner))
 
 
 def r1_get(db, key: str) -> bytes | None:
@@ -575,6 +599,8 @@ def score_frames(frames: list[dict], preds: list[list[dict]], iou_thr: float = 0
 
 def run_accuracy(model_files: list[Path], conf: float = 0.35, eval_dir: Path = EVAL_DIR, on_progress=None) -> dict:
     from ultralytics import YOLO
+    from .detector import pick_device
+    device = pick_device()
     meta = json.loads((eval_dir / "labels.json").read_text())
     frames = meta["frames"]
     keep = set(meta["classes"])
@@ -584,7 +610,7 @@ def run_accuracy(model_files: list[Path], conf: float = 0.35, eval_dir: Path = E
         names = {int(k): str(v).lower() for k, v in model.names.items()}
         preds, t0 = [], time.perf_counter()
         for i, fr in enumerate(frames):
-            r = model.predict(str(eval_dir / fr["file"]), conf=conf, imgsz=640, device="cpu", verbose=False)[0]
+            r = model.predict(str(eval_dir / fr["file"]), conf=conf, imgsz=640, device=device, verbose=False)[0]
             b = r.boxes.cpu().numpy()
             preds.append([{"cls": names[int(c)], "box": [float(v) for v in xy], "conf": float(s)}
                           for xy, c, s in zip(b.xyxy, b.cls, b.conf) if names[int(c)] in keep])

@@ -26,6 +26,14 @@ LABELS = {
 }
 
 
+def thing(ev: dict) -> str:
+    """"red car", but "person in black": a person's colour is their clothes, so never "black person"."""
+    colour, obj = ev.get("colour"), ev["object"]
+    if not colour:
+        return obj
+    return f"person in {colour}" if obj == "person" else f"{colour} {obj}"
+
+
 class ActionChecker:
     def __init__(self, settings):
         g = lambda key, default: settings.get("unusual", key, default=default)  # noqa: E731
@@ -41,7 +49,7 @@ class ActionChecker:
 
     # ------------------------------------------------------------------
     def update(self, st: dict, box: tuple, ts: float, frame_wh: tuple[int, int],
-               people_boxes: list[tuple]) -> str | None:
+               people_boxes: list[tuple], bikes: list[tuple] = ()) -> str | None:
         """Feed one new box for one track. Returns the name of a check that just fired, or None."""
         x1, y1, x2, y2 = box
         bw, bh = max(1.0, x2 - x1), max(1.0, y2 - y1)
@@ -51,7 +59,7 @@ class ActionChecker:
         obj = st["object"]
 
         if obj == "person":
-            if "running" not in fired and self._running(st, hist):
+            if "running" not in fired and self._running(st, hist) and not self._riding(box, hist, bikes):
                 fired.add("running")
                 return "running"
             if "fall" not in fired and self._fall(st, hist):
@@ -89,6 +97,20 @@ class ActionChecker:
         st["fast_since"] = None
         return False
 
+    @staticmethod
+    def _riding(box, hist, bikes) -> bool:
+        """A cyclist is fast too. Either a bike is seen under them, or their box is as wide as it is tall:
+        a runner's is clearly taller than wide."""
+        shapes = sorted(s[3] / s[4] for s in list(hist)[-8:])
+        if shapes[len(shapes) // 2] > 0.9:
+            return True
+        x1, y1, x2, y2 = box
+        for bx1, by1, bx2, by2 in bikes:
+            wide = min(x2, bx2) - max(x1, bx1)
+            if wide > 0.4 * min(x2 - x1, bx2 - bx1) and by1 < y2 and by2 > (y1 + y2) / 2:
+                return True
+        return False
+
     def _fall(self, st, hist) -> bool:
         if len(hist) < 6:
             return False
@@ -100,7 +122,8 @@ class ActionChecker:
         if upright_ratio > 0.75:  # was not standing up to begin with
             return False
         t, x, y, w, h = hist[-1]
-        lying = w / h >= self.fall_ratio and h <= upright_h * 0.7
+        # a body on the ground is still long: someone half hidden behind a sign or a car is a small box, not a fall
+        lying = w / h >= self.fall_ratio and h <= upright_h * 0.7 and w >= upright_h * 0.5
         if lying:
             if st.get("down_since") is None:
                 st["down_since"] = t
