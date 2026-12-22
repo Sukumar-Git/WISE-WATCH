@@ -66,6 +66,7 @@ def test_search_table_adds_new_rows_without_rebuilding(tmp_path):
                                                             vec.astype(np.float16).tobytes(), vec.astype(np.float16).tobytes()))
             db.conn.commit()
 
+    assert emb._matrix()[0] == []          # asked on a first start, before anything is embedded: must not break later asks
     add("a", np.ones(512)); add("b", np.ones(512) * 2)
     rows, crop, _ = emb._matrix()
     assert len(rows) == 2
